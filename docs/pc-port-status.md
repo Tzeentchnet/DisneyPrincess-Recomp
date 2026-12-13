@@ -86,6 +86,26 @@ Plan for the translator:
 
 Every step must reproduce the saved replay digests exactly.
 
+**Step 2 done** (framework `acdec60`). `ps2x_vu1_aotgen --out-dir <dir>
+<capture>` writes one function per microprogram, and configuring with
+`PS2X_VU1_AOT_DIR=<dir>` compiles them in; `PS2X_VU1_AOT=0` turns them off at
+run time. The generated code calls the interpreter's own `stepPair` with
+each pair's decode as a constant, so the two cannot drift apart. Step 3's
+selection (by entry pair, checked pair for pair once per code generation) is
+in the same change. Steps 1 and 4 are open: programs still come from captures,
+not the executable.
+
+On the Cinderella capture all 11,213 runs start in one of the 35 translated
+programs, none leaves it for the interpreter, and **all 11,213 digests
+match**. Replay takes 11.30 ns per VU cycle, against 13.34 ns with
+`PS2X_VU1_AOT=0` (5 repeats each): **1.18x**. Folding the decode is therefore
+worth about a fifth; the rest of the 1.6x has to come from step 4.
+
+Generated programs compile as very large functions. One `cc1plus` can take
+several GB, so the generator splits each program's pairs 48 to a file, and
+builds that compile them should run under `scripts\watched-build.ps1` with
+`-j 4` at most.
+
 ## Checkpoint: 2026-12-13, ten-minute soaks in four chapters
 
 Each chapter was started with `DPRE_START_WORLD` and `PS2X_PERF_LOG=1`. Then
