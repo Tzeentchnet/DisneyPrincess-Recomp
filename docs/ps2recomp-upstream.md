@@ -143,18 +143,20 @@ The recompiler fixes require regenerating the game sources.
 
 ## Reproducibility warning
 
-The first-gameplay fixes are recorded in framework commit `278d058`; audio,
-input, progressive presentation, VU1 and dispatcher follow-ups are recorded
-in `0794e9b`. The root repository pins `0794e9b`. The `SQRT.S`, MIN/MAX and
-COP2 fixes also require regenerating the game sources.
+The first-gameplay fixes were recorded in framework commit `278d058`; audio,
+input, progressive presentation, VU1 and dispatcher follow-ups in `0794e9b`.
+Both are squashed into `a179ad3` on `game/dpej-rebase`. Since 2026-12-13 the
+root repository pins `b365677`, the head of that branch;
+`scripts\bootstrap-framework.ps1` checks it out and verifies it. The
+`SQRT.S`, MIN/MAX and COP2 fixes also require regenerating the game sources.
 
 ## Upstream review (2026-12-12)
 
 `ran-j/PS2Recomp` `main` is 25 commits past the pinned base, at `a25c97a`.
-The root repository still pins the framework at `8de81e3` (the pinned stack
-plus the IOP heap/SIF fix). A rebased candidate is on branch
-`game/dpej-rebase` of the framework fork, at `b365677`. It is not pinned until
-it passes the gates below. The local commits 278d058 and 0794e9b were squashed
+The root repository pinned the framework at `8de81e3` (the old stack plus
+the IOP heap/SIF fix) until 2026-12-13. A rebased candidate is on branch
+`game/dpej-rebase` of the framework fork, at `b365677`. It passed the gates
+below and the root repository now pins it. The local commits 278d058 and 0794e9b were squashed
 into one commit (`a179ad3`) so their overlap with upstream was resolved once.
 The pre-rebase branch is kept as `backup/pre-rebase-2026-12-12`.
 
@@ -236,9 +238,11 @@ sorted blocks, which is the core of audit F1. The local version adds
    changed. Partly done 2026-12-12: cold boot, logo movie, menus, a warped
    New Game into Belle Chapter 1, a save loaded into the first room, the
    first doorway, the tutorial skip, and an autosave/reload all work. A
-   capture shows the SPU2 mix keeps real time without dropouts. Still
-   needed: a listening check for host hitches, and one normal cold New Game
-   through the intro movie and creator.
+   capture shows the SPU2 mix keeps real time without dropouts. Done
+   2026-12-13: one normal cold New Game from an empty memory card through
+   the intro movie, name entry, creator, first doorway and tutorial skip to
+   free roam at 30 fps. The pin was moved with one follow-up left open: a
+   listening check for host audio hitches.
 4. Update `scripts\bootstrap-framework.ps1`, which still replays the old
    pinned stack (audit F8). Done 2026-12-12: by default the script checks
    out and verifies the root repository's pin. `-Ref game/dpej-rebase`

@@ -7,24 +7,60 @@
 | Exact ISO validation | Complete | SHA-256 and serial enforced |
 | ISO9660 manifest | Complete | 1,108 files with hashes/LBAs/signatures |
 | Private full extraction | Complete | 926,743,837 payload bytes |
-| Framework patch selection | Complete; rebase candidate under validation | Root pins `8de81e3`; candidate `b365677` on upstream `a25c97a` |
+| Framework patch selection | Complete | Root pins `b365677` (`game/dpej-rebase`) on upstream `a25c97a` |
 | Host analyzer/recompiler build | Complete | MinGW/Ninja Release build |
 | ELF analysis | Complete, heuristic | 9,819 discovered functions |
-| C++ generation | Complete | Regenerated on the candidate: 9,899 declarations, 180 library stubs |
+| C++ generation | Complete | Regenerated on the pinned framework: 9,899 declarations, 180 library stubs |
 | Native runner compilation | Complete | Static MinGW runtime; FFmpeg DLLs alongside |
 | Process launch | Working | `run-pc.ps1` and direct launch; 9 IRX modules in 0.7 s |
 | Title and menus | Working | 30 fps |
 | Movies | Working with audio output | Logo and intro play; SPU2 telemetry is non-silent |
-| New-game flow | Working | Intro, name entry, character creator, cutscenes |
+| New-game flow | Working | Cold route from an empty card verified 2026-12-13: intro, name entry, character creator, cutscenes |
 | Gameplay | **Past the first doorway** | The doorway loads the great hall; the tutorial skip leads to free roam; Belle Chapter 1 plays |
 | Performance | **30 fps verified; 60 fps experimental** | 741 s at 30.00 fps; `DPRE_60_FPS=1` reaches about 60 chains/s in light/loading scenes |
 | Audio output | **Implemented, hitching unresolved** | ADPCM/ADSR/AutoDMA mix to a bounded 48 kHz host stream; recurring hitches and one queue drop observed |
-| Saving and loading | **Autosave and reload verified once** | An autosave written after the tutorial skip reloads into the great hall |
+| Saving and loading | **Autosave and reload verified once** | An autosave written after the tutorial skip reloads into the great hall; on an empty card the autosave creates the save, but the menu's "create a new save?" prompt loops |
 | Physical keyboard/controller | Not verified | Validation used `PS2X_INPUT_FILE` |
 | Beyond the opening room | Working on the tested route | Great hall (hub) and Belle Chapter 1 at 30 fps |
 
 "Complete" means the stated artifact was produced and structurally validated.
 It does not mean that the game is fully playable.
+
+## Checkpoint: 2026-12-13, cold New Game on the candidate; pin moved
+
+One normal cold New Game ran on the candidate build (`b365677`), with an
+empty memory card and no `DPRE_START_WORLD`, saves or state-forcing
+diagnostics. Input came from `scripts\drive.ps1`.
+
+- **Boot.** On an empty card the game asks "No Disney Princess save data
+  present ... Do you wish to create a new save?". The logo movie, title and
+  menus followed.
+- **New Game.** One Player, then the same save prompt again (see below), then
+  slot 1. The first-run intro movie played to its end (about 2.5 min), then
+  name entry (`L`), a cutscene, every character-creator page, and the opening
+  cutscene.
+- **First room and doorway.** Holding the left stick right left the bedroom;
+  the doorway loading screen gave way to the great hall within about 15 s.
+- **Great hall.** The game offered "Do you want to skip the lessons?";
+  accepting led to free roam. Movement and the pause menu worked. The right
+  stick moved the camera only slightly.
+- **Performance and log.** 60 vblanks/s and 30 VIF1 chains/s (30 fps). No
+  SIF, SCREAM or missing-function errors; the only warning, `Unknown video
+  format`, appears in every run.
+- **Saving.** After the skip, the autosave created `BASLUS-21660` with
+  `icon.sys`, `list.ico` and `save00.dat`-`save03.dat` on the empty card.
+
+**Open defect: the menu-time save prompt loops on an empty card.** Choosing
+"Yes" shows the autosave caution with "Retry / Continue without saving" and
+writes nothing to the card; "Continue without saving" returns to the same
+prompt. Answering "No" proceeds to the slot list. `MemoryCard.cpp` is
+identical at the previous pin (`8de81e3`) and the candidate, so the rebase did
+not introduce this. `sceMcMkdir` and `sceMcOpen` do not log, so it is not yet
+known which call, if any, fails. Whether real hardware behaves the same way is
+unverified.
+
+With this run, the root pin moved from `8de81e3` to `b365677`. The listening
+check for audio hitches on the upstream SPU2 path is still open.
 
 ## Checkpoint: 2026-12-12, first doorway passed on the rebase candidate
 

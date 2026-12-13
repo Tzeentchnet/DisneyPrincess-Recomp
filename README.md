@@ -20,7 +20,9 @@ Ryzen 7 9800X3D and RTX 5070. SPU2 ADPCM voices and streamed PCM now reach a
 48 kHz host output stream, although recurring audio hitches, listening
 quality, and audio options remain open. The first doorway now loads the
 great hall, the game's own tutorial skip leads to free roam, and an autosave
-reloads. On the framework rebase candidate, Belle Chapter 1 plays at 30 fps;
+reloads. The repository pins the framework rebased onto current upstream
+PS2Recomp, on which a cold New Game reaches free roam and Belle Chapter 1
+plays at 30 fps;
 see [PC port status](docs/pc-port-status.md) and [TODO](TODO.md).
 The Vita target is an explicit follow-on target, not a verified port.
 

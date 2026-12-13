@@ -6,19 +6,22 @@ Reach the first playable level from a cold launch of the validated retail
 image, at 30 rendered frames per second or better. The immediate objective is
 not another isolated trace or one more partially modeled API.
 
-**Resume here (2026-12-12):** the first doorway is passed. The game sources
-were regenerated on the rebase candidate (`b365677`). A loaded save then
-walked through the doorway into the great hall, accepted the game's own
-"skip the lessons" offer, autosaved, and reloaded. Belle Chapter 1 also plays
-at 30 fps. The cause was IOP heap exhaustion (audit F1); handler 0 was never
-removed. New Game can now start in any chapter with `DPRE_START_WORLD`, and
-`scripts\drive.ps1` scripts runs; see
+**Resume here (2026-12-13):** the root now pins the rebased framework
+(`b365677`, upstream `a25c97a`). A normal cold New Game on an empty memory
+card ran from boot through the intro movie, name entry, character creator,
+first room and first doorway to free roam in the great hall at 30 fps, and
+the autosave created the save. The doorway blocker was IOP heap exhaustion
+(audit F1); handler 0 was never removed. New Game can start in any chapter
+with `DPRE_START_WORLD`, and `scripts\drive.ps1` scripts runs; see
 [test shortcuts](docs/pc-port-status.md#test-shortcuts). Next:
 1. Listen for audio hitches on the new upstream SPU2 path.
-2. Run the normal cold New Game route once on the candidate.
-3. Move the root pin to the candidate. `scripts\bootstrap-framework.ps1`
-   now reproduces the pin (audit F8, done).
-4. Resume the ten-minute stability and 60 fps gameplay checks in more
+2. On an empty card, the game's "create a new save?" prompt loops: "Yes"
+   shows the autosave caution with "Retry / Continue without saving" and
+   writes nothing; answering "No" proceeds, and the later autosave creates
+   the save. Check whether `sceMcMkdir`/`sceMcOpen` are reached and what
+   they return (they do not log). Not caused by the rebase: `MemoryCard.cpp`
+   is unchanged from the previous pin.
+3. Resume the ten-minute stability and 60 fps gameplay checks in more
    chapters.
 
 “In-game” means all of the following:
@@ -68,10 +71,13 @@ delay the first controllable-gameplay milestone.
   48 kHz host streaming are implemented. Scripted retail runs produced
   non-silent movie/menu/gameplay output and silence while paused, but recurring
   audible hitches and one trace-light queue drop remain unresolved.
-- All suites pass: framework 478/478, IOP compatibility 18/18, IOP smoke,
-  import and import-version suites, GS cache 47/47, and parallel-gs.
-- Framework commits `278d058` and `0794e9b` contain the first-gameplay,
-  audio, input, rendering and dispatcher fixes; the root pins `0794e9b`.
+- All suites pass on the pinned framework: `ps2x_tests` 573/573 and all
+  five IOP suites. The standalone `ps2EntryRunner` still fails to link on
+  MinGW (audit F10); the root project is not affected.
+- The root pins framework `b365677` (`game/dpej-rebase`), the local stack
+  rebased onto upstream `a25c97a`. The earlier first-gameplay, audio, input,
+  rendering and dispatcher fixes (`278d058`, `0794e9b`) are squashed into
+  `a179ad3` on that branch.
 
 ## P0 — cold boot to an interactable title screen
 
@@ -296,7 +302,10 @@ reproduced.
 - [ ] **Finish memory-card behavior.** Implement and validate card detection,
   create, save, overwrite, load, corrupt/missing data handling, and host path
   isolation. Never write into the extracted retail tree. One autosave after
-  the tutorial skip reloaded correctly in a fresh process.
+  the tutorial skip reloaded correctly in a fresh process, and on an empty
+  card the autosave created the save directory and slot files. The
+  menu-time "create a new save?" prompt does not create a save on an empty
+  card (see Resume here).
 
 - [ ] **Harden runtime lifecycle and controls.** Cover controller reconnects,
   keyboard/controller mapping, focus loss, window resize/fullscreen behavior,

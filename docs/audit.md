@@ -288,3 +288,11 @@ The heuristic ELF analyzer reports 9,819 discovered functions, 129 stubs, and **
   `docs/ps2recomp-upstream.md`.
 - **F11 — doorway diagnosis corrected** in `TODO.md` and
   `docs/pc-port-status.md`.
+
+## Status update (2026-12-13)
+
+- **Pin moved.** The root repository now pins framework `b365677`
+  (`game/dpej-rebase`, upstream `a25c97a`), replacing `8de81e3`. The revision
+  named at the top of this audit (`0794e9b`) is historical. A normal cold
+  New Game from an empty memory card reached free roam in the great hall at
+  30 fps on this revision before the pin moved.
