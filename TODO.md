@@ -10,19 +10,18 @@ not another isolated trace or one more partially modeled API.
 (`b365677`, upstream `a25c97a`). A normal cold New Game on an empty memory
 card ran from boot through the intro movie, name entry, character creator,
 first room and first doorway to free roam in the great hall at 30 fps, and
-the autosave created the save. The doorway blocker was IOP heap exhaustion
+the menu's "create a new save?" prompt created the save. The doorway blocker was IOP heap exhaustion
 (audit F1); handler 0 was never removed. New Game can start in any chapter
 with `DPRE_START_WORLD`, and `scripts\drive.ps1` scripts runs; see
 [test shortcuts](docs/pc-port-status.md#test-shortcuts). Next:
 1. Listen for audio hitches on the new upstream SPU2 path.
-2. On an empty card, the game's "create a new save?" prompt loops: "Yes"
-   shows the autosave caution with "Retry / Continue without saving" and
-   writes nothing; answering "No" proceeds, and the later autosave creates
-   the save. Check whether `sceMcMkdir`/`sceMcOpen` are reached and what
-   they return (they do not log). Not caused by the rebase: `MemoryCard.cpp`
-   is unchanged from the previous pin.
-3. Resume the ten-minute stability and 60 fps gameplay checks in more
+2. Resume the ten-minute stability and 60 fps gameplay checks in more
    chapters.
+
+The reported empty-card save-prompt loop was a misread menu cursor, not a
+defect: the yellow option is the cursor and the prompt defaults to "No". With
+the cursor on "Yes" the prompt creates the save at once (see
+[PC port status](docs/pc-port-status.md#save-prompt-on-an-empty-card)).
 
 “In-game” means all of the following:
 
@@ -302,10 +301,9 @@ reproduced.
 - [ ] **Finish memory-card behavior.** Implement and validate card detection,
   create, save, overwrite, load, corrupt/missing data handling, and host path
   isolation. Never write into the extracted retail tree. One autosave after
-  the tutorial skip reloaded correctly in a fresh process, and on an empty
-  card the autosave created the save directory and slot files. The
-  menu-time "create a new save?" prompt does not create a save on an empty
-  card (see Resume here).
+  the tutorial skip reloaded correctly in a fresh process. On an empty card
+  the "create a new save?" prompt creates the save directory and all seven
+  files, and the game's own check then reports the save valid.
 
 - [ ] **Harden runtime lifecycle and controls.** Cover controller reconnects,
   keyboard/controller mapping, focus loss, window resize/fullscreen behavior,

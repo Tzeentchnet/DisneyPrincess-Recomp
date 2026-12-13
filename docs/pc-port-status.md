@@ -19,7 +19,7 @@
 | Gameplay | **Past the first doorway** | The doorway loads the great hall; the tutorial skip leads to free roam; Belle Chapter 1 plays |
 | Performance | **30 fps verified; 60 fps experimental** | 741 s at 30.00 fps; `DPRE_60_FPS=1` reaches about 60 chains/s in light/loading scenes |
 | Audio output | **Implemented, hitching unresolved** | ADPCM/ADSR/AutoDMA mix to a bounded 48 kHz host stream; recurring hitches and one queue drop observed |
-| Saving and loading | **Autosave and reload verified once** | An autosave written after the tutorial skip reloads into the great hall; on an empty card the autosave creates the save, but the menu's "create a new save?" prompt loops |
+| Saving and loading | **Create, autosave and reload verified once** | On an empty card the "create a new save?" prompt creates the save; an autosave written after the tutorial skip reloads into the great hall |
 | Physical keyboard/controller | Not verified | Validation used `PS2X_INPUT_FILE` |
 | Beyond the opening room | Working on the tested route | Great hall (hub) and Belle Chapter 1 at 30 fps |
 
@@ -47,17 +47,25 @@ diagnostics. Input came from `scripts\drive.ps1`.
 - **Performance and log.** 60 vblanks/s and 30 VIF1 chains/s (30 fps). No
   SIF, SCREAM or missing-function errors; the only warning, `Unknown video
   format`, appears in every run.
-- **Saving.** After the skip, the autosave created `BASLUS-21660` with
-  `icon.sys`, `list.ico` and `save00.dat`-`save03.dat` on the empty card.
+- **Saving.** Answering the menu's save prompt created `BASLUS-21660` with
+  `BASLUS-21660`, `icon.sys`, `list.ico` and `save00.dat`-`save03.dat` on the
+  empty card; later autosaves rewrote slot files.
 
-**Open defect: the menu-time save prompt loops on an empty card.** Choosing
-"Yes" shows the autosave caution with "Retry / Continue without saving" and
-writes nothing to the card; "Continue without saving" returns to the same
-prompt. Answering "No" proceeds to the slot list. `MemoryCard.cpp` is
-identical at the previous pin (`8de81e3`) and the candidate, so the rebase did
-not introduce this. `sceMcMkdir` and `sceMcOpen` do not log, so it is not yet
-known which call, if any, fails. Whether real hardware behaves the same way is
-unverified.
+### Save prompt on an empty card
+
+This was first recorded as a loop in which "Yes" wrote nothing. It is not a
+defect. In the game's two-option boxes the **yellow** option is the cursor and
+the purple one is not, and the "create a new save?" prompt defaults to "No".
+Pressing Cross at once therefore answers "No", which shows the autosave
+caution ("Retry / Continue without saving"); "Retry" returns to the prompt.
+
+Confirmed on 2026-12-13 with an empty card and a temporary trace of the
+game's save-menu getters. Moving the cursor to "Yes" ran the menu's states
+0 → 1 → 2 → 50 → 3 → 4 → 5 → 7: status 4 (formatted card, no save), free
+8192 KB against 1020 KB required, then `sceMcMkdir` and the writes of all
+seven files, after which the game's own check reported status 6 (save
+present and complete). The menu, memory-card controller and status codes are
+described in [executable analysis](executable.md#memory-card-save-menu).
 
 With this run, the root pin moved from `8de81e3` to `b365677`. The listening
 check for audio hitches on the upstream SPU2 path is still open.
@@ -133,7 +141,9 @@ Stop-Run
 Each run writes its logs, captures and a private copy of the memory card to
 `.work\smoke\drive-runs\<name>`. `-SaveFrom <run>` starts from an earlier
 run's card. Boot time before the first frame varies, so check with `Shot`
-before relying on fixed waits.
+before relying on fixed waits. In the game's option boxes the yellow option
+is the cursor; the empty-card save prompt starts on "No", so send `Press Up`
+before `Press Cross` to create a save.
 
 ## Checkpoint: 2026-11-22, first doorway loading blocker
 

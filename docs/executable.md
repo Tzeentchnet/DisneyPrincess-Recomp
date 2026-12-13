@@ -135,3 +135,35 @@ Those code references confirm that the signatures are engine-level formats,
 not accidental byte sequences. Field semantics beyond the invariants in
 [the format notes](formats.md) remain under investigation.
 
+
+## Memory-card save menu
+
+Read from the retail ELF with a disassembler and confirmed by tracing the
+getters below on 2026-12-13. Addresses are EE virtual addresses.
+
+**Controller.** `0x00253518` runs one queued memory-card operation per call,
+selected by the word at `+0x48` through a 32-entry table at `0x003E4A30`
+(1 = `sceMcGetInfo`, 2 = `sceMcGetDir` of `/*`, 3 = `sceMcChdir`,
+5 = `sceMcMkdir`, …). It polls `sceMcSync` in non-blocking mode and gives up
+after 601 polls. Each port has a 0x1A00-byte block at `+0x80`: type `+4`,
+free KB `+8`, formatted `+0xC`, card-changed `+0x10`, directory entry count
+`+0x14`, 64-byte directory entries from `+0x40`, and the game's own current
+directory string at `+0x1900` (default `/`).
+
+**Save manager.** `0x00251598` classifies the card into a status at
+`+0x3B0`: 0 no card, 1 PS1 card or PocketStation, 2 unformatted, 3 no save
+and not enough space, 4 no save and enough space, 5 save directory with
+missing files, 6 save present. The required space at `+0xC0` is computed once
+as the sum of `ceil(size / 1024)` over the registered files plus
+`(files + 1) / 2 + 2`; it is 1020 KB. Flows are requested through small
+starters (`0x00252518` save, flow `0x3E8`; `0x00252548` refresh and verify,
+flow `0x44C`). `0x002533E0` queues `sceMcMkdir` only when the card is a
+formatted PS2 card, the tracked directory is `/`, the save directory is not
+listed and more than 2 KB are free.
+
+**Menu.** The save prompt is a state machine at `0x001FB128`; the menu state
+is the word at `+0x68` of the menu object. The getters it calls are
+`0x00252720` (status), `0x00252728` (card unchanged), `0x002527E8` (free)
+and `0x00252808` (required). On an empty card, answering "Yes" goes through
+states 0 → 1 → 2 → 50 → 3 → 4 → 5 → 7 to status 6. Answering "No" shows the
+autosave caution instead.
