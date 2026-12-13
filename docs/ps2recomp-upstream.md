@@ -145,6 +145,89 @@ input, progressive presentation, VU1 and dispatcher follow-ups are recorded
 in `0794e9b`. The root repository pins `0794e9b`. The `SQRT.S`, MIN/MAX and
 COP2 fixes also require regenerating the game sources.
 
+## Upstream review (2026-12-12)
+
+`ran-j/PS2Recomp` `main` is 25 commits past the pinned base, at `a25c97a`.
+The root repository still pins the framework at `8de81e3` (the pinned stack
+plus the IOP heap/SIF fix). A rebased candidate is on branch
+`game/dpej-rebase` of the framework fork, at `b365677`. It is not pinned until
+it passes the gates below. The local commits 278d058 and 0794e9b were squashed
+into one commit (`a179ad3`) so their overlap with upstream was resolved once.
+The pre-rebase branch is kept as `backup/pre-rebase-2026-12-12`.
+
+**Inbound patch stack after the rebase**
+
+| PR | Status on upstream `main` |
+|---|---|
+| #385, #443 | Merged upstream; dropped from the local stack by the rebase. |
+| #415 | Upstream #359 decodes the real delay slot past `function.end` the same way; the local fix commit is dropped, and its regression tests are kept and run against upstream's implementation. |
+| #352, #368, #371, #399, #400 | Still open; rebased cleanly and kept as local commits. |
+
+**What upstream `main` brings.** #359 was merged as `ccc1655`. This
+document previously declined to apply it wholesale; rebasing onto `main` now
+includes all of it. Other merges: EE kernel thread-id returns (#458, #460),
+restoring initial priority on dormant threads (#459), `DeleteThread` rules
+(#463), timrman period anchoring (#447), `CVT.S.W` truncation (#457), VU1
+EFU numbering (#312) and vf0 for the lower instruction (#454), VU memories
+through the special-address path (#303), VIF MPG wrap (#437), long DMA chains
+and DMAC-form TADR/ASR (#313), packet QWC at terminate (#378), Ghidra map
+alignment (#456), and MSVC/clang-cl build fixes.
+
+**Where the local framework work and #359 overlapped**, the candidate
+takes upstream's version:
+
+- **SPU2 and audio:** upstream's SPU2 emulator, `IopMemory::mixSpu2`, and
+  `Spu2AudioOutput` (a lock-free ring with adaptive resampling) replace the
+  local SPU2 model and the `audioFrames` / `PS2AudioBackend::submitFrames`
+  route. This also supersedes most of audit finding F2. The local
+  `PS2AudioBackend` still handles HLE sound commands.
+- **libgraph GS stubs** (`sceGsResetGraph`, `sceGsSetDefDispEnv`,
+  `sceGsSetDefDBuffDc`) and their tests come from upstream.
+- **GS texture page cache:** upstream's copy-on-write live pages replace the
+  local 64-entry direct-mapped cache. `PS2X_GS_STATS` replaces
+  `PS2X_PROFILE_GS`.
+- **Shared behaviour:** IOP printf formatting, RPC server priority (`-1` =
+  registered outside a thread, mapped to `0x40` for the local
+  guest-thread RPC path), `sceSifSetDmaIntr` completion, VCALLMSR/CMSAR0,
+  and VBlank re-anchoring.
+
+**Local work kept on top of upstream:** the IOP idle fast path
+(`idleUntil`, now bounded by the SPU2 AutoDMA block boundary), IOP VBlank
+handlers, GS early-depth rejection, VIF tag forwarding and the DMA chain-cap
+warning, VU1 predecoded pairs with upper-destination shadowing, async VIF1,
+float compare/convert helpers, and the IOP heap reuse and SIF fixes from audit
+F1/F3. Upstream independently changed `IopMemory::allocate` to first fit over
+sorted blocks, which is the core of audit F1. The local version adds
+`ALLOC_LAST`, total-free reporting, and alignment and overflow guards.
+
+**Fixes made during the rebase**
+
+- VU1: an upper instruction that writes vf0 now takes the shadowed path, so
+  the lower instruction still reads (0,0,0,1). Upstream's #454 test caught
+  this gap in the predecoded interpreter.
+- Upstream's async CPU raster backend is not installed over the parallel
+  (Vulkan) GS backend.
+- `ps2_log.h` is included directly where upstream code relied on
+  `ps2_runtime.h` to include it.
+- Upstream's `testCdvdReadClock` uses `localtime_r`, which MinGW lacks;
+  the call is now guarded.
+- The GS early-depth differential test reads VRAM through the backend,
+  which now owns its local memory.
+
+**Gates before moving the root pin to the candidate**
+
+1. Full framework suites pass on Windows/MinGW. Done: `ps2x_tests` 573/573
+   and all five IOP suites. The standalone `ps2EntryRunner` still fails to
+   link because of the known MinGW `CloseWindow`/`ShowCursor` collision
+   (audit F10). The root project is not affected.
+2. Regenerate the game sources with `scripts\recompile.ps1`. The recompiler
+   changed: delay-slot decode, #456, and VU0 `VCALLMSR`.
+3. Retail validation: cold boot, movies, menus, new game, the first room, and
+   the first doorway. Check audio specifically, because the SPU2 output path
+   changed.
+4. Update `scripts\bootstrap-framework.ps1`, which still replays the old
+   pinned stack (audit F8).
+
 ## Remaining upstream risk
 
 PS2Recomp documents two broad limitations:
