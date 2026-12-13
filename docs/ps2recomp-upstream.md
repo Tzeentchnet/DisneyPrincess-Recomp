@@ -13,9 +13,12 @@ ran-j/PS2Recomp main
 e5636981a1c9de368f6b71e819c3dc188dfedbf4
 ```
 
-The local branch is `game/disney-princess-enchanted-journey`. Run
-`scripts\bootstrap-framework.ps1` to fetch the relevant pull-request refs and
-apply patch-equivalent commits in deterministic order.
+The local branch is `game/disney-princess-enchanted-journey`. The patch
+stack now lives as branches of the fork in `.gitmodules`.
+`scripts\bootstrap-framework.ps1` checks out the revision the root
+repository pins, and `-Ref <branch>` checks out a candidate. It no longer
+replays pull requests onto this base, and this section is a historical
+record.
 
 All selected pull requests were open at the time of this analysis. Pinning is
 intentional: future upstream rebases or merges should be evaluated rather than
@@ -237,7 +240,9 @@ sorted blocks, which is the core of audit F1. The local version adds
    needed: a listening check for host hitches, and one normal cold New Game
    through the intro movie and creator.
 4. Update `scripts\bootstrap-framework.ps1`, which still replays the old
-   pinned stack (audit F8).
+   pinned stack (audit F8). Done 2026-12-12: by default the script checks
+   out and verifies the root repository's pin. `-Ref game/dpej-rebase`
+   checks out the candidate.
 
 ## Remaining upstream risk
 

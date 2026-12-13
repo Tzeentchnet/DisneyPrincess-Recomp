@@ -41,11 +41,15 @@ python -m pip install -r requirements.txt
 
 ## Reproduce the PC build
 
-Prepare the exact framework revision and selected upstream pull requests:
+Check out the exact framework revision this repository pins:
 
 ```powershell
 .\scripts\bootstrap-framework.ps1
 ```
+
+To test a framework candidate, pass `-Ref <fork branch>`, for example
+`-Ref game/dpej-rebase`. Then regenerate the game sources before building.
+Run the script again without `-Ref` to return to the pin.
 
 Validate, extract, analyze, and recompile the disc:
 

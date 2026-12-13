@@ -16,8 +16,8 @@ removed. New Game can now start in any chapter with `DPRE_START_WORLD`, and
 [test shortcuts](docs/pc-port-status.md#test-shortcuts). Next:
 1. Listen for audio hitches on the new upstream SPU2 path.
 2. Run the normal cold New Game route once on the candidate.
-3. Update `scripts\bootstrap-framework.ps1` (audit F8), then move the root
-   pin to the candidate.
+3. Move the root pin to the candidate. `scripts\bootstrap-framework.ps1`
+   now reproduces the pin (audit F8, done).
 4. Resume the ten-minute stability and 60 fps gameplay checks in more
    chapters.
 

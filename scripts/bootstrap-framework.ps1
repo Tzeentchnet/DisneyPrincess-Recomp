@@ -1,128 +1,127 @@
+<#
+.SYNOPSIS
+Check out the PS2Recomp framework revision this project builds against.
+
+.DESCRIPTION
+By default the framework submodule is checked out at the revision the root
+repository pins, and the result is verified. Pass -Ref to check out a fork
+branch or commit instead, for example a rebase candidate under validation:
+
+    .\scripts\bootstrap-framework.ps1 -Ref game/dpej-rebase
+
+The framework's patch stack is kept as branches of the fork named in
+.gitmodules, on top of upstream ran-j/PS2Recomp. Which upstream pull requests
+and local commits it contains is recorded in docs\ps2recomp-upstream.md.
+
+The script refuses to run over uncommitted framework changes, or to leave
+commits that are on no branch.
+#>
 [CmdletBinding()]
 param(
-    [string]$FrameworkRoot,
-
-    [string]$Branch = "game/disney-princess-enchanted-journey"
+    [string]$Ref
 )
 
 $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-if (-not $FrameworkRoot) {
-    $FrameworkRoot = Join-Path $ProjectRoot "PS2Recomp"
-}
-
+$FrameworkRoot = Join-Path $ProjectRoot "PS2Recomp"
 $UpstreamRepository = "https://github.com/ran-j/PS2Recomp.git"
-$Repository = $UpstreamRepository
-$SubmoduleConfig = Join-Path $ProjectRoot ".gitmodules"
-if (Test-Path -LiteralPath $SubmoduleConfig) {
-    $ConfiguredRepository = & git config --file $SubmoduleConfig `
-        --get submodule.PS2Recomp.url
-    if ($LASTEXITCODE -eq 0 -and $ConfiguredRepository) {
-        $Repository = $ConfiguredRepository
-    }
-    elseif ($LASTEXITCODE -ne 1) {
-        throw "Unable to read the PS2Recomp submodule URL"
-    }
-}
-
-$BaseCommit = "e5636981a1c9de368f6b71e819c3dc188dfedbf4"
-$PullRequests = 352, 385, 368, 371, 399, 400, 415, 443
-$Commits = @(
-    "5be9ada87973e3388229af719640d386cbf49e42",
-    "04a35083cca3daba4c2f85f7134989866fb14568",
-    "ccbf6a08634088b1842c3a0d3f17bd710510f735",
-    "1883a2d5476ca4015363003a205e812484f7851d",
-    "55005e9432043eafcd0529859005dd4efdd9ab31",
-    "a27e647ca28b0ae8937135d5a87a906534b7d034",
-    "92a8ad43810737c099e84ef020dcabfc77b01e57",
-    "1acce178258c066431407fbe62a88cb26de343a1",
-    "649956f622faf8c84d3e18ea100141a9e64c40b0",
-    "9a73ddc51a58cccaf15f394920cc59c7127c9e4c",
-    "b6d2d81627cede31673d4302aa96d1aac03a19fc"
-)
 
 function Invoke-Git {
     param(
+        [Parameter(Mandatory = $true)]
+        [string]$Directory,
+
         [Parameter(ValueFromRemainingArguments = $true)]
         [string[]]$Arguments
     )
 
-    & git -C $FrameworkRoot @Arguments
+    $output = & git -C $Directory @Arguments
     if ($LASTEXITCODE -ne 0) {
         throw "git $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
     }
+    $output
 }
 
-if (-not (Test-Path -LiteralPath $FrameworkRoot)) {
-    & git clone $Repository $FrameworkRoot
-    if ($LASTEXITCODE -ne 0) {
-        throw "git clone failed with exit code $LASTEXITCODE"
-    }
+function Test-GitRef([string]$Name) {
+    & git -C $FrameworkRoot show-ref --verify --quiet $Name
+    return $LASTEXITCODE -eq 0
 }
+
+$Pinned = Invoke-Git $ProjectRoot rev-parse "HEAD:PS2Recomp"
 
 if (-not (Test-Path -LiteralPath (Join-Path $FrameworkRoot ".git"))) {
-    throw "Framework path is not a Git checkout: $FrameworkRoot"
+    Write-Host "Initializing the PS2Recomp submodule"
+    Invoke-Git $ProjectRoot submodule update --init PS2Recomp | Out-Null
 }
 
-$Remotes = @(& git -C $FrameworkRoot remote)
-if ($LASTEXITCODE -ne 0) {
-    throw "Unable to inspect the PS2Recomp remotes"
+if (Invoke-Git $FrameworkRoot status --porcelain) {
+    throw "PS2Recomp has uncommitted changes. Commit or stash them first."
 }
+
+# The upstream remote is for comparing the stack with ran-j/PS2Recomp.
+$Remotes = @(Invoke-Git $FrameworkRoot remote)
 if ($Remotes -notcontains "upstream") {
-    Invoke-Git remote add upstream $UpstreamRepository
+    Invoke-Git $FrameworkRoot remote add upstream $UpstreamRepository | Out-Null
+}
+
+Invoke-Git $FrameworkRoot fetch --quiet origin | Out-Null
+
+if ($Ref) {
+    if (Test-GitRef "refs/remotes/origin/$Ref") {
+        $Target = Invoke-Git $FrameworkRoot rev-parse "refs/remotes/origin/$Ref^{commit}"
+    }
+    else {
+        $Target = & git -C $FrameworkRoot rev-parse --verify --quiet "$Ref^{commit}"
+        if ($LASTEXITCODE -ne 0) {
+            throw "'$Ref' is neither a branch on origin nor a known commit."
+        }
+    }
 }
 else {
-    $UpstreamUrl = & git -C $FrameworkRoot remote get-url upstream
+    $Target = $Pinned
+    & git -C $FrameworkRoot cat-file -e "$Target^{commit}" 2>$null
     if ($LASTEXITCODE -ne 0) {
-        throw "Unable to inspect the PS2Recomp upstream remote"
-    }
-    if ($UpstreamUrl -ne $UpstreamRepository) {
-        throw "Unexpected PS2Recomp upstream remote: $UpstreamUrl"
+        throw "The pinned revision $Pinned is neither local nor on origin. Push it to the fork first."
     }
 }
 
-$Status = & git -C $FrameworkRoot status --porcelain
-if ($LASTEXITCODE -ne 0) {
-    throw "Unable to inspect the PS2Recomp checkout"
-}
-if ($Status) {
-    throw "PS2Recomp has uncommitted changes. Commit or stash them before bootstrapping."
+$Head = Invoke-Git $FrameworkRoot rev-parse HEAD
+if ($Head -ne $Target) {
+    # A detached HEAD with commits on no branch would be lost by switching.
+    $OnBranch = Invoke-Git $FrameworkRoot for-each-ref --contains HEAD refs/heads refs/remotes
+    if (-not $OnBranch) {
+        throw "PS2Recomp HEAD $Head is on no branch. Create a branch for it first."
+    }
+
+    if ($Ref -and (Test-GitRef "refs/remotes/origin/$Ref")) {
+        if (Test-GitRef "refs/heads/$Ref") {
+            Invoke-Git $FrameworkRoot switch --quiet $Ref | Out-Null
+            $Local = Invoke-Git $FrameworkRoot rev-parse HEAD
+            if ($Local -ne $Target) {
+                throw "Local branch $Ref ($Local) differs from origin/$Ref ($Target). Reconcile it first."
+            }
+        }
+        else {
+            Invoke-Git $FrameworkRoot switch --quiet --track "origin/$Ref" | Out-Null
+        }
+    }
+    else {
+        Invoke-Git $FrameworkRoot switch --quiet --detach $Target | Out-Null
+    }
 }
 
-Invoke-Git fetch upstream $BaseCommit
-foreach ($PullRequest in $PullRequests) {
-    Invoke-Git fetch upstream `
-        "refs/pull/$PullRequest/head:refs/remotes/upstream/pr/$PullRequest"
+$Head = Invoke-Git $FrameworkRoot rev-parse HEAD
+if ($Head -ne $Target) {
+    throw "PS2Recomp is at $Head, expected $Target"
 }
 
-& git -C $FrameworkRoot show-ref --verify --quiet "refs/heads/$Branch"
-if ($LASTEXITCODE -eq 0) {
-    Invoke-Git switch $Branch
-}
-elseif ($LASTEXITCODE -eq 1) {
-    Invoke-Git switch --create $Branch $BaseCommit
+$Description = Invoke-Git $FrameworkRoot log -1 --format="%h %s" HEAD
+Write-Host "PS2Recomp is at $Description"
+if ($Head -eq $Pinned) {
+    Write-Host "This is the revision the root repository pins."
 }
 else {
-    throw "Unable to inspect branch $Branch"
+    Write-Warning ("This is not the pinned revision ($($Pinned.Substring(0, 7))). " +
+        "Regenerate the game sources with scripts\recompile.ps1 before building, " +
+        "and run .\scripts\bootstrap-framework.ps1 without -Ref to return to the pin.")
 }
-
-foreach ($Commit in $Commits) {
-    $Cherry = & git -C $FrameworkRoot cherry HEAD $Commit
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to compare commit $Commit against HEAD"
-    }
-
-    if ($Cherry -match "^-") {
-        Write-Host "Already applied: $Commit"
-        continue
-    }
-
-    Invoke-Git cherry-pick $Commit
-}
-
-$Head = & git -C $FrameworkRoot rev-parse HEAD
-if ($LASTEXITCODE -ne 0) {
-    throw "Unable to read the resulting PS2Recomp revision"
-}
-
-Write-Host "PS2Recomp is ready on $Branch at $Head"

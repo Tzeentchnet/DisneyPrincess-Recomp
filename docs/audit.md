@@ -279,5 +279,12 @@ The heuristic ELF analyzer reports 9,819 discovered functions, 129 stubs, and **
 - **F9 — item 1 implemented.** `scripts/recompile.ps1` empties
   `.work/generated/game` before running the recompiler. The host tools are
   still built in `PS2Recomp/out/host-tools`, which the submodule ignores.
+- **F8 — fixed.** `scripts/bootstrap-framework.ps1` checks out and verifies
+  the submodule revision the root repository records.
+  `-Ref <fork branch or commit>` checks out a candidate instead, with a
+  warning. The script refuses to run over uncommitted changes or to strand
+  commits that are on no branch. The upstream PR replay was removed: the
+  fork's branches now hold the stack, recorded in
+  `docs/ps2recomp-upstream.md`.
 - **F11 — doorway diagnosis corrected** in `TODO.md` and
   `docs/pc-port-status.md`.
