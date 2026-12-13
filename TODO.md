@@ -13,10 +13,20 @@ first room and first doorway to free roam in the great hall at 30 fps, and
 the menu's "create a new save?" prompt created the save. The doorway blocker was IOP heap exhaustion
 (audit F1); handler 0 was never removed. New Game can start in any chapter
 with `DPRE_START_WORLD`, and `scripts\drive.ps1` scripts runs; see
-[test shortcuts](docs/pc-port-status.md#test-shortcuts). Next:
-1. Listen for audio hitches on the new upstream SPU2 path.
-2. Resume the ten-minute stability and 60 fps gameplay checks in more
-   chapters.
+[test shortcuts](docs/pc-port-status.md#test-shortcuts).
+
+Ten-minute soaks in Cinderella, Jasmine, Little Mermaid and Snow White
+Chapter 1 ran without a crash, deadlock or black frame. Jasmine held full
+speed; the other three fell to 17-26 fps in places. The limit is the VU1
+interpreter thread (77% of its samples in `VU1Interpreter::run`), not the GS
+or audio. Audio underruns occur only while the guest is slow. See
+[the soak checkpoint](docs/pc-port-status.md#checkpoint-2026-12-13-ten-minute-soaks-in-four-chapters).
+Next:
+1. Choose how to make VU1 fast enough for the heavy scenes. Trimming the
+   interpreter further is unlikely to deliver the 1.6x needed. The options
+   are ahead-of-time translation of the game's VU1 microprograms (they are
+   fixed data on the disc) or a JIT.
+2. Run the 60 fps (`DPRE_60_FPS=1`) gameplay check once VU1 has headroom.
 
 The reported empty-card save-prompt loop was a misread menu cursor, not a
 defect: the yellow option is the cursor and the prompt defaults to "No". With
@@ -68,8 +78,8 @@ delay the first controllable-gameplay milestone.
   jitter in consecutive gameplay captures.
 - SPU2 ADPCM decoding, ADSR, stereo voice mixing, AutoDMA PCM and bounded
   48 kHz host streaming are implemented. Scripted retail runs produced
-  non-silent movie/menu/gameplay output and silence while paused, but recurring
-  audible hitches and one trace-light queue drop remain unresolved.
+  non-silent movie/menu/gameplay output and silence while paused. Ten-minute
+  soaks show host underruns only while the guest runs below full speed.
 - All suites pass on the pinned framework: `ps2x_tests` 573/573 and all
   five IOP suites. The standalone `ps2EntryRunner` still fails to link on
   MinGW (audit F10); the root project is not affected.
@@ -159,8 +169,10 @@ development machine.
   readbacks.
 
 - [ ] **Keep 30 fps on slower hosts and in heavier levels.** The VU1 thread
-  is 80-97% busy in the first room on a 9800X3D. The next large step is a VU1
-  recompiler; profile-guided optimization measured 5-18%.
+  is 80-97% busy in the first room on a 9800X3D, and saturated in parts of
+  Cinderella, Little Mermaid and Snow White Chapter 1 (17-26 fps on this
+  host; 77% of samples in `VU1Interpreter::run`). The next large step is a
+  VU1 recompiler; profile-guided optimization measured 5-18%.
 
 - [ ] **Validate and optimize the experimental 60 fps path.**
   `DPRE_60_FPS=1` bypasses only the executable's extra 25 ms limiter. Use
@@ -289,7 +301,9 @@ reproduced.
   all IOP suites and the 478-test framework suite pass. Scripted retail runs
   reached first gameplay with non-silent output and zero output while paused,
   but audio and gameplay still hitch every one or two seconds and one
-  trace-light unlocked run dropped queued output. Validate by ear, distinguish
+  trace-light unlocked run dropped queued output. The 2026-12-13 soaks
+  measured no underruns at full speed and underruns only where the guest
+  ran slow, so the remaining hitches follow VU1 slowdown. Validate by ear, distinguish
   representative banks/BGM/voices/SFX, exercise options volume and resume,
   then isolate the queue drop and the earlier `SCREAM Error: cause 15`.
 

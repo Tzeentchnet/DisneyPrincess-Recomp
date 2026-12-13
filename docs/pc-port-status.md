@@ -17,14 +17,51 @@
 | Movies | Working with audio output | Logo and intro play; SPU2 telemetry is non-silent |
 | New-game flow | Working | Cold route from an empty card verified 2026-12-13: intro, name entry, character creator, cutscenes |
 | Gameplay | **Past the first doorway** | The doorway loads the great hall; the tutorial skip leads to free roam; Belle Chapter 1 plays |
-| Performance | **30 fps verified; 60 fps experimental** | 741 s at 30.00 fps; `DPRE_60_FPS=1` reaches about 60 chains/s in light/loading scenes |
-| Audio output | **Implemented, hitching unresolved** | ADPCM/ADSR/AutoDMA mix to a bounded 48 kHz host stream; recurring hitches and one queue drop observed |
+| Performance | **30 fps in light scenes; VU1-bound in heavy ones** | Jasmine Ch. 1 held 30 fps for 10 min; Cinderella, Little Mermaid and Snow White Ch. 1 dropped to 17-26 fps in places, limited by the VU1 interpreter thread; `DPRE_60_FPS=1` is experimental |
+| Audio output | **Implemented; hitches follow guest slowdown** | ADPCM/ADSR/AutoDMA mix to a bounded 48 kHz host stream; no underruns at full speed, underruns only where the guest runs slow |
 | Saving and loading | **Create, autosave and reload verified once** | On an empty card the "create a new save?" prompt creates the save; an autosave written after the tutorial skip reloads into the great hall |
 | Physical keyboard/controller | Not verified | Validation used `PS2X_INPUT_FILE` |
 | Beyond the opening room | Working on the tested route | Great hall (hub) and Belle Chapter 1 at 30 fps |
 
 "Complete" means the stated artifact was produced and structurally validated.
 It does not mean that the game is fully playable.
+
+## Checkpoint: 2026-12-13, ten-minute soaks in four chapters
+
+Each chapter was started with `DPRE_START_WORLD` and `PS2X_PERF_LOG=1`. Then
+`scripts\soak.ps1` ran ten minutes of scripted play: moving in six
+directions, turning the camera, using Cross and Square, and pausing every two
+minutes. Figures cover the soak only, not boot or loading. Full speed is 60
+vblanks/s, which is 30 guest frames/s.
+
+| Chapter 1 | Stable 10 min | Vblanks/s avg | Min | Underruns | Latency drops (frames) |
+|---|---|---|---|---|---|
+| Cinderella | Yes | 56.6 | 34.0 | 607 | 0 |
+| Jasmine | Yes | 59.8 | 58.7 | 0 | 0 |
+| Little Mermaid | Yes | 51.8 | 38.8 | 1,419 | 0 |
+| Snow White | Yes | 57.7 | 51.9 | 201 | 28,326 |
+
+No run crashed, deadlocked or latched a black frame. Every underrun fell in
+a five-second window where the guest ran below full speed. Below full speed
+the IOP produces SPU2 samples more slowly (about 28 kHz at 35 vblanks/s), so
+the host stream starves. **The audible hitches are guest slowdown, not a
+defect of the SPU2 or host-audio path.** In Cinderella the slowdown lasted
+about two minutes, near the start of the street with its enemies and light
+cones; the rest of the soak held 60. Little Mermaid swung between about 39
+and 60 with the soak's direction and camera; Snow White dipped to 52-57 in a
+regular cycle.
+
+**The bottleneck is the VU1 thread.** In the Cinderella slow window one
+thread was 97% busy while the others stayed below 20%. External
+instruction-pointer sampling (2,000 samples per thread, symbolized with `nm`)
+put 77% of that thread in `VU1Interpreter::run`, plus about 6% in
+`processVIF1Data`, `execLower` and XGKICK. The EE game thread spent 84% of its
+samples blocked in a system wait. The GS runs on the GPU (paraLLEl-GS on an
+RTX 5070), so GPU fill rate is not the limit. The hot code in `run` is the
+per-pair bookkeeping: fetching the predecoded pair, interlock ready-cycle
+checks and pipeline writes. That interpreter was already rewritten for about
+2.2x, so trimming it further is unlikely to deliver the 1.6x these scenes
+need.
 
 ## Checkpoint: 2026-12-13, cold New Game on the candidate; pin moved
 
@@ -67,8 +104,8 @@ seven files, after which the game's own check reported status 6 (save
 present and complete). The menu, memory-card controller and status codes are
 described in [executable analysis](executable.md#memory-card-save-menu).
 
-With this run, the root pin moved from `8de81e3` to `b365677`. The listening
-check for audio hitches on the upstream SPU2 path is still open.
+With this run, the root pin moved from `8de81e3` to `b365677`. The audio
+hitch check was later settled by measurement; see the soak checkpoint above.
 
 ## Checkpoint: 2026-12-12, first doorway passed on the rebase candidate
 
@@ -144,6 +181,11 @@ run's card. Boot time before the first frame varies, so check with `Shot`
 before relying on fixed waits. In the game's option boxes the yellow option
 is the cursor; the empty-card save prompt starts on "No", so send `Press Up`
 before `Press Cross` to create a save.
+
+`scripts\soak.ps1` adds `Invoke-Soak -Minutes 10`, which plays a run that is
+already in control of the player, and `Get-SoakSummary <run> -SkipLines <n>`,
+which summarizes guest speed, black frames and host audio underruns and drops
+from the `[perf]` lines of a run started with `PS2X_PERF_LOG=1`.
 
 ## Checkpoint: 2026-11-22, first doorway loading blocker
 

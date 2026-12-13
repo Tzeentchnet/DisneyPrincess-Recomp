@@ -85,7 +85,11 @@ function Set-Input([int]$Mask = 0, [int]$Lx = 128, [int]$Ly = 128, [int]$Rx = 12
     # Write, then rename, so the runtime never reads a partial line.
     $tmp = "$script:InputFile.tmp"
     [IO.File]::WriteAllText($tmp, $line + "`n")
-    Move-Item -Force $tmp $script:InputFile
+    # The runtime may hold the file open for a moment while reading it.
+    for ($try = 1; ; $try++) {
+        try { Move-Item -Force $tmp $script:InputFile; break }
+        catch { if ($try -ge 20) { throw }; Start-Sleep -Milliseconds 10 }
+    }
     Add-Content (Join-Path $script:RunDir "route.log") ("{0:HH:mm:ss.fff} {1}" -f (Get-Date), $line)
 }
 
