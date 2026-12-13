@@ -6,14 +6,20 @@ Reach the first playable level from a cold launch of the validated retail
 image, at 30 rendered frames per second or better. The immediate objective is
 not another isolated trace or one more partially modeled API.
 
-**Resume here (2026-11-22):** cold boot, profile creation, character creation,
-the opening cinematic, and the first controllable room are repeatable. Leaving
-that room is blocked by a live loading wait. The doorway's `0x108` SIFSTRM
-request completes and its IOP-to-EE command reports `delivered=1`; immediately
-afterward, two later stream submissions fail because command ID 0 no longer
-has an IOP handler. Next, identify and correct that handler-lifecycle loss,
-verify the destination room, then resume active-gameplay 60 fps and audio-hitch
-work. See [PC port status](docs/pc-port-status.md).
+**Resume here (2026-12-12):** the first doorway is passed. The game sources
+were regenerated on the rebase candidate (`b365677`). A loaded save then
+walked through the doorway into the great hall, accepted the game's own
+"skip the lessons" offer, autosaved, and reloaded. Belle Chapter 1 also plays
+at 30 fps. The cause was IOP heap exhaustion (audit F1); handler 0 was never
+removed. New Game can now start in any chapter with `DPRE_START_WORLD`, and
+`scripts\drive.ps1` scripts runs; see
+[test shortcuts](docs/pc-port-status.md#test-shortcuts). Next:
+1. Listen for audio hitches on the new upstream SPU2 path.
+2. Run the normal cold New Game route once on the candidate.
+3. Update `scripts\bootstrap-framework.ps1` (audit F8), then move the root
+   pin to the candidate.
+4. Resume the ten-minute stability and 60 fps gameplay checks in more
+   chapters.
 
 “In-game” means all of the following:
 
@@ -223,20 +229,21 @@ reproduced.
 
 - [ ] **Make the first scene controllable and stable.** Validate movement,
   camera, interaction, pause/resume, scene rendering, loading transitions,
-  and IOP progress for at least ten minutes. Movement and pause/resume work,
-  and the opening room remained live for more than ten minutes, but the first
-  doorway remains on `Loading. Please wait...`.
+  and IOP progress for at least ten minutes. Movement, pause/resume and the
+  first doorway transition work, and the opening room stayed live for more
+  than ten minutes. The ten-minute check has not yet been repeated beyond
+  the doorway.
 
-- [ ] **Fix the first doorway's SIFSTRM handler lifecycle.** A bounded,
-  single-port route reached the loading screen after two five-second rightward
-  movement segments and remained there for another 75 seconds while VSync and
-  VIF1 continued at about 60/s. The `cid=0`, `extraSize=0x108`,
-  `extraDestination=0x13AC80` request reached IOP handler `0x6A0D4`, and the
-  corresponding IOP-to-EE command reported `delivered=1`. Later submissions
-  for `0x138` bytes to `0x138700` and `0xF0` bytes to `0x13AC80` were rejected
-  with `SIF command had no registered IOP handler`. Trace why command ID 0 is
-  removed, correct the lifecycle semantics, add a focused regression, and
-  verify that callback `0x26EB88` advances into the destination room.
+- [x] **Fix the first doorway.** Command ID 0 was never removed. The IOP heap
+  was a bump allocator that never reused freed blocks, so SIF packet
+  allocation eventually failed and was misreported as a missing handler.
+  With first-fit reuse (audit F1), a loaded save passed the doorway into the
+  great hall. All 204 stream commands in that run were delivered and their
+  packets freed.
+
+- [x] **Add a fast path to later content for testing.** `DPRE_START_WORLD`
+  selects the chapter New Game starts in, and `scripts\drive.ps1` drives
+  scripted runs with captures.
 
 - [x] **Establish a repeatable first-gameplay smoke test.** Document a short
   manual input sequence and, where reliable, an optional scripted input path
@@ -288,7 +295,8 @@ reproduced.
 
 - [ ] **Finish memory-card behavior.** Implement and validate card detection,
   create, save, overwrite, load, corrupt/missing data handling, and host path
-  isolation. Never write into the extracted retail tree.
+  isolation. Never write into the extracted retail tree. One autosave after
+  the tutorial skip reloaded correctly in a fresh process.
 
 - [ ] **Harden runtime lifecycle and controls.** Cover controller reconnects,
   keyboard/controller mapping, focus loss, window resize/fullscreen behavior,

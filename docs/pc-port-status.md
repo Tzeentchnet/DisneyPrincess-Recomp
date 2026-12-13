@@ -7,24 +7,97 @@
 | Exact ISO validation | Complete | SHA-256 and serial enforced |
 | ISO9660 manifest | Complete | 1,108 files with hashes/LBAs/signatures |
 | Private full extraction | Complete | 926,743,837 payload bytes |
-| Framework patch selection | Complete | Eight pinned upstream PRs |
+| Framework patch selection | Complete; rebase candidate under validation | Root pins `8de81e3`; candidate `b365677` on upstream `a25c97a` |
 | Host analyzer/recompiler build | Complete | MinGW/Ninja Release build |
 | ELF analysis | Complete, heuristic | 9,819 discovered functions |
-| C++ generation | Complete | 9,690 functions, 129 stubs |
+| C++ generation | Complete | Regenerated on the candidate: 9,899 declarations, 180 library stubs |
 | Native runner compilation | Complete | Static MinGW runtime; FFmpeg DLLs alongside |
 | Process launch | Working | `run-pc.ps1` and direct launch; 9 IRX modules in 0.7 s |
 | Title and menus | Working | 30 fps |
 | Movies | Working with audio output | Logo and intro play; SPU2 telemetry is non-silent |
 | New-game flow | Working | Intro, name entry, character creator, cutscenes |
-| Gameplay | **Opening room reached; first doorway blocked** | Movement and pause/resume work; doorway loading remains live indefinitely |
+| Gameplay | **Past the first doorway** | The doorway loads the great hall; the tutorial skip leads to free roam; Belle Chapter 1 plays |
 | Performance | **30 fps verified; 60 fps experimental** | 741 s at 30.00 fps; `DPRE_60_FPS=1` reaches about 60 chains/s in light/loading scenes |
 | Audio output | **Implemented, hitching unresolved** | ADPCM/ADSR/AutoDMA mix to a bounded 48 kHz host stream; recurring hitches and one queue drop observed |
-| Saving and loading | Not verified | Existing saves are detected; writing is untested |
+| Saving and loading | **Autosave and reload verified once** | An autosave written after the tutorial skip reloads into the great hall |
 | Physical keyboard/controller | Not verified | Validation used `PS2X_INPUT_FILE` |
-| Beyond the opening room | **Blocked** | First doorway remains on `Loading. Please wait...` |
+| Beyond the opening room | Working on the tested route | Great hall (hub) and Belle Chapter 1 at 30 fps |
 
 "Complete" means the stated artifact was produced and structurally validated.
 It does not mean that the game is fully playable.
+
+## Checkpoint: 2026-12-12, first doorway passed on the rebase candidate
+
+The game sources were regenerated with the rebased framework (`b365677`) and
+the Release runner rebuilt. The test runs below used that build:
+
+- **Cold boot to menus.** Logos, the logo movie, the title, and the main,
+  player-count and slot menus render and accept scripted input.
+- **First doorway.** Loading the `L` profile ("Gentlehaven (Ruined)") starts
+  in the opening bedroom. Walking right and then up triggered
+  `Loading. Please wait...`, and the great hall loaded within a few seconds.
+  The SIF trace shows 204 stream commands, all delivered with their packets
+  freed. Handler `cid=0` was registered once and never removed. This matches
+  audit finding F1: the IOP heap was exhausted, and no handler was removed.
+  The heap reuse fix is in both `8de81e3` and the candidate, so this run
+  cannot attribute the fix to the rebase itself.
+- **Past the tutorial.** In the great hall the game offers
+  "Do you want to skip the lessons?". Accepting it leads to free roam in the
+  hall at 60 vblanks/s and 30 guest frames/s.
+- **Save and reload.** The game autosaved after the skip. A fresh process
+  loaded that save straight into the great hall.
+- **Another world.** With `DPRE_START_WORLD` (below), New Game started Belle
+  Chapter 1. The cutscene and the "Tag-a-Bog" mission were controllable at
+  30 guest frames/s. Loading and the cutscene ran at about 26.
+- **Audio production.** `PS2X_AUDIO_CAPTURE` recorded 150 s of the SPU2 mix
+  over about 150 s of play. It contains title and menu music, the level load
+  as a 3 s silent gap, and level music and voices without dropouts. This
+  shows the upstream SPU2 path produces audio in real time. Host-side hitches
+  have not been checked by ear.
+
+The 2026-11-22 checkpoint below is kept for its trace evidence. Its
+"handler removed" explanation was wrong; see [the audit](audit.md).
+
+## Test shortcuts
+
+Reaching gameplay by the normal route takes about five minutes, mostly the
+unskippable first-run intro movie and the character creator. Three faster
+routes exist:
+
+1. **Start another chapter.** Set `DPRE_START_WORLD` to a unique part of a
+   chapter name. New Game then skips the intro, creator and tutorial and
+   starts that chapter, with a default-looking princess. The value must match
+   exactly one chapter; otherwise the run logs the full list:
+   `Beauty Beast`, `Cinderella`, `Jasmine`, `Little Mermaid` and `Snow White`
+   each have `Chapter 1`-`3` and a `Test` chapter. There are also
+   `Hub - Game Intro` (the default), `Hub - Ruined Castle`,
+   `Hub - Boss Castle`, `Hub - Restored Castle` and `Cutscene Corridor`.
+   Profile progress is not adjusted, so later-game state may be inconsistent.
+   This is a test aid, not a cheat menu.
+2. **Load a save.** Load Game on the `L` profile reaches the opening bedroom
+   in about 75 s. Its post-tutorial autosave reaches the great hall.
+3. **Skip the lessons.** After the first doorway, the game itself offers to
+   skip the tutorial.
+
+`DPRE_START_WORLD` works by rewriting the `isnewgamestartworld` field (the
+third word of each 0x4C-byte chapter record) of `UNIVERSE.DDF` when
+`sceCdRead` delivers that file. The format is described in
+[formats](formats.md#universeddf-and-missionsddf).
+
+`scripts\drive.ps1` drives a run through `PS2X_INPUT_FILE` and takes window
+captures without taking focus:
+
+```powershell
+. .\scripts\drive.ps1
+Start-Run -Name bel1 -ExtraEnv @{ DPRE_START_WORLD = "Beauty Beast - Chapter 1" }
+Press Start; Press Cross; Stick -Lx 255 -Seconds 5; Shot room; Status
+Stop-Run
+```
+
+Each run writes its logs, captures and a private copy of the memory card to
+`.work\smoke\drive-runs\<name>`. `-SaveFrom <run>` starts from an earlier
+run's card. Boot time before the first frame varies, so check with `Shot`
+before relying on fixed waits.
 
 ## Checkpoint: 2026-11-22, first doorway loading blocker
 

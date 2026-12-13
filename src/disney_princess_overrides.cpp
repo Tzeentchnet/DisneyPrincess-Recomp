@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <cstdlib>
@@ -8,6 +9,7 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -1242,6 +1244,115 @@ namespace
         g_timerHandlerFunction(rdram, ctx, runtime);
     }
 
+    // DPRE_START_WORLD=<chapter name substring> moves UNIVERSE.DDF's
+    // isnewgamestartworld flag, so New Game starts in that chapter instead
+    // of "A.Hub - Game Intro". A test aid only: profile progress is not
+    // adjusted to match.
+    constexpr uint32_t kUniverseLbn = 1575408u; // /DATA/SCRIPTS/UNIVERSE.DDF
+    constexpr uint32_t kUniverseSize = 2912u;
+    constexpr uint32_t kSerializedMagic = 0x1BADBABEu;
+    constexpr uint32_t kSerializedVersion = 0x2710u;
+    constexpr uint32_t kSerializedHeaderSize = 24u;
+    constexpr uint32_t kUniverseChapterClass = 0x3A771143u;
+    constexpr uint32_t kUniverseChapterSize = 0x4Cu;
+    constexpr uint32_t kUniverseNameSize = 0x40u;
+    constexpr uint32_t kUniverseStartFlagOffset = 0x48u;
+    constexpr uint32_t kCdSectorBytes = 2048u;
+
+    void applyStartWorldOverride(uint8_t *rdram, uint32_t lbn, uint32_t sectors, uint32_t destination)
+    {
+        const char *wanted = std::getenv("DPRE_START_WORLD");
+        if (wanted == nullptr || wanted[0] == '\0' || lbn > kUniverseLbn ||
+            static_cast<uint64_t>(kUniverseLbn - lbn) * kCdSectorBytes + kUniverseSize >
+                static_cast<uint64_t>(sectors) * kCdSectorBytes)
+        {
+            return;
+        }
+        const uint64_t base = static_cast<uint64_t>(destination & PS2_RAM_MASK) +
+                              static_cast<uint64_t>(kUniverseLbn - lbn) * kCdSectorBytes;
+        if (base + kUniverseSize > PS2_RAM_SIZE)
+        {
+            return;
+        }
+        uint8_t *file = rdram + base;
+        auto word = [file](uint32_t offset)
+        {
+            uint32_t value;
+            std::memcpy(&value, file + offset, sizeof(value));
+            return value;
+        };
+        auto lower = [](std::string text)
+        {
+            std::transform(text.begin(), text.end(), text.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return text;
+        };
+
+        struct Chapter
+        {
+            uint32_t payload;
+            std::string name;
+        };
+        std::vector<Chapter> chapters;
+        bool valid = word(0) == kSerializedMagic;
+        for (uint32_t offset = 4u; valid && offset + kSerializedHeaderSize <= kUniverseSize;)
+        {
+            const uint32_t size = word(offset + 20u);
+            const uint32_t payload = offset + kSerializedHeaderSize;
+            if (word(offset + 8u) != kSerializedVersion || size > kUniverseSize - payload)
+            {
+                valid = false;
+                break;
+            }
+            if (word(offset + 4u) == kUniverseChapterClass && size == kUniverseChapterSize)
+            {
+                const char *name = reinterpret_cast<const char *>(file + payload);
+                chapters.push_back({payload, std::string(name, strnlen(name, kUniverseNameSize))});
+            }
+            offset = payload + size;
+        }
+        if (!valid || chapters.empty())
+        {
+            std::cerr << "[DisneyPrincess] DPRE_START_WORLD: UNIVERSE.DDF has an unexpected layout; "
+                         "not changed" << std::endl;
+            return;
+        }
+
+        const std::string needle = lower(wanted);
+        const Chapter *match = nullptr;
+        size_t matches = 0u;
+        std::string previous;
+        for (const Chapter &chapter : chapters)
+        {
+            if (lower(chapter.name).find(needle) != std::string::npos)
+            {
+                match = &chapter;
+                ++matches;
+            }
+            if (word(chapter.payload + kUniverseStartFlagOffset) != 0u)
+            {
+                previous = chapter.name;
+            }
+        }
+        if (matches != 1u)
+        {
+            std::cerr << "[DisneyPrincess] DPRE_START_WORLD='" << wanted << "' matches "
+                      << matches << " chapters; need exactly one of:" << std::endl;
+            for (const Chapter &chapter : chapters)
+            {
+                std::cerr << "  " << chapter.name << std::endl;
+            }
+            return;
+        }
+        for (const Chapter &chapter : chapters)
+        {
+            const uint32_t flag = (&chapter == match) ? 1u : 0u;
+            std::memcpy(file + chapter.payload + kUniverseStartFlagOffset, &flag, sizeof(flag));
+        }
+        std::cerr << "[DisneyPrincess] DPRE_START_WORLD: New Game starts in '" << match->name
+                  << "' instead of '" << previous << "'" << std::endl;
+    }
+
     void disneySceCdRead(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
         // A replacement runs in place of the generated wrapper, which sets
@@ -1264,7 +1375,14 @@ namespace
             return;
         }
 
+        const uint32_t readLbn = GPR_U32(ctx, 4);
+        const uint32_t readSectors = GPR_U32(ctx, 5);
+        const uint32_t readDestination = GPR_U32(ctx, 6);
         ps2_stubs::sceCdRead(rdram, ctx, runtime);
+        if (GPR_S32(ctx, 2) != 0)
+        {
+            applyStartWorldOverride(rdram, readLbn, readSectors, readDestination);
+        }
         if (cdTraceEnabled() && traceIndex < 128u)
         {
             std::cerr << "[DisneyPrincess:CD] read"

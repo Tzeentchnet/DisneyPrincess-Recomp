@@ -121,6 +121,37 @@ and some literals. They are compiled/serialized rather than simply compressed.
 Header words after the common magic differ by schema, so a single shared
 field map would be misleading.
 
+### `UNIVERSE.DDF` and `MISSIONS.DDF`
+
+Both files are the magic word followed by back-to-back records:
+
+| Offset | Size | Field |
+|---:|---:|---|
+| `0x00` | 4 | Object hash: the record's identity |
+| `0x04` | 4 | Class hash |
+| `0x08` | 4 | `0x2710` in every record seen |
+| `0x0C` | 4 | `0x00010001` |
+| `0x10` | 4 | Unknown, pointer-like |
+| `0x14` | 4 | Payload size |
+| `0x18` | size | Payload |
+
+`UNIVERSE.DDF` holds 23 chapter records (class `0x3A771143`, payload `0x4C`)
+and two `data/levels` records of other classes. A chapter payload is a
+`0x40`-byte name such as `A.Beauty Beast - Chapter 1`, then the object hash of
+its mission, a zero word, and `isnewgamestartworld`. Only
+`A.Hub - Game Intro` has that flag set. The executable reads the field by
+name through its reflection table (`0x36A900`). New Game starts in the
+flagged chapter, which `DPRE_START_WORLD` uses (see
+[PC port status](pc-port-status.md#test-shortcuts)).
+
+`MISSIONS.DDF` holds 28 mission records (class `0x9067F23C`, payload
+`0x9F4`). Each names the level directory (`data/levels`), the level (for
+example `l_hub1`, `l_bel1`), its scripts (`data/scripts/.../*.ds`), and its
+global and animation archives (`data/g_*`, `data/a_*`). `mission_finish`
+looks missions up by that class hash. "Game Intro" is mission `0x8D4F164B`:
+level `l_hub1` with tutorial script `l_hubt.ds` and `cus.ds`, the
+customization script.
+
 Four files in `DATA\SCRIPTS` are text instead:
 
 - `CREDITS.CRE`: credits text with backslash formatting commands.

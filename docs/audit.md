@@ -263,7 +263,8 @@ The heuristic ELF analyzer reports 9,819 discovered functions, 129 stubs, and **
 
 ## Phase 1 Implementation Status (2026-12-12)
 
-- **F1 — implemented, root cause still to be confirmed in a gameplay run.** `IopMemory` now keeps blocks sorted and reuses freed gaps (first fit; `allocateLast` for sysmem `ALLOC_LAST`), and `QueryMaxFreeMemSize` / `QueryTotalFreeMemSize` report the largest / total free gap. Note that 353 SIF packets account for only ~11 KiB of the 832 KiB heap, so if the heap was exhausted, other allocations (thread stacks, `AllocSysMemory`) used most of it. The next run's log decides:
+- **F1 — implemented and confirmed (2026-12-12).** On the rebase candidate, a loaded save walked through the first doorway into the great hall. All 204 SIF stream commands were delivered with their packets freed, and handler `cid=0` stayed registered. The text below is the original implementation note.
+- **F1 detail.** `IopMemory` now keeps blocks sorted and reuses freed gaps (first fit; `allocateLast` for sysmem `ALLOC_LAST`), and `QueryMaxFreeMemSize` / `QueryTotalFreeMemSize` report the largest / total free gap. Note that 353 SIF packets account for only ~11 KiB of the 832 KiB heap, so if the heap was exhausted, other allocations (thread stacks, `AllocSysMemory`) used most of it. The next run's log decides:
   - `[IOP SIF] command from EE not delivered reason=...` gives the reason (`invalid-packet`, `no-handler`, `packet-alloc-failed`, `packet-write-failed`) with free-heap figures;
   - `[IOP SIF] sceSifExitCmd cleared ...` / `[IOP SIF] reset cleared ...` report the previously silent handler-table clears;
   - `[IOP sysmem] AllocSysMemory failed` and `[IOP thread] CreateThread stack allocation failed` report heap exhaustion at its source.
@@ -271,3 +272,12 @@ The heuristic ELF analyzer reports 9,819 discovered functions, 129 stubs, and **
 - **F3 — implemented.** `sceSifSetCmdBuffer` / `sceSifSetSysCmdBuffer` return the previous buffer.
 - **F5.1 — implemented.** `disneySifSendCmd`, `disneySceCdRead`, `disneySceCdSync` and `disneySceCdDiskReady` set `ctx->pc = $ra` on entry. `disneySifSendCmd` no longer calls every failure "no registered IOP handler".
 - **Tests:** `ps2_iop_import_tests` gains heap-reuse, sysmem-mode and SIF-churn/buffer-swap tests. All four IOP suites pass.
+
+## Status update (2026-12-12)
+
+- **F1 — confirmed in gameplay.** See the first bullet above.
+- **F9 — item 1 implemented.** `scripts/recompile.ps1` empties
+  `.work/generated/game` before running the recompiler. The host tools are
+  still built in `PS2Recomp/out/host-tools`, which the submodule ignores.
+- **F11 — doorway diagnosis corrected** in `TODO.md` and
+  `docs/pc-port-status.md`.

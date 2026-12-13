@@ -18,9 +18,10 @@ boots through the logo movie, title, menus, intro movie, name entry and
 character creator into the first playable room, where it holds 30 fps on a
 Ryzen 7 9800X3D and RTX 5070. SPU2 ADPCM voices and streamed PCM now reach a
 48 kHz host output stream, although recurring audio hitches, listening
-quality, and audio options remain open. The first doorway currently remains
-on a live loading screen, and saving is untested; see
-[PC port status](docs/pc-port-status.md) and [TODO](TODO.md).
+quality, and audio options remain open. The first doorway now loads the
+great hall, the game's own tutorial skip leads to free roam, and an autosave
+reloads. On the framework rebase candidate, Belle Chapter 1 plays at 30 fps;
+see [PC port status](docs/pc-port-status.md) and [TODO](TODO.md).
 The Vita target is an explicit follow-on target, not a verified port.
 
 ## Prerequisites
@@ -101,6 +102,14 @@ Saves live in `.work\saves\mc0`. On first launch an existing
 
 The keyboard is player one. Controller 1 is player one and controller 2 is
 player two.
+
+### Testing shortcuts
+
+The normal route to gameplay takes about five minutes. For testing, set
+`DPRE_START_WORLD` to part of a chapter name, for example
+`Beauty Beast - Chapter 1`. New Game then starts that chapter directly.
+`scripts\drive.ps1` scripts input and window captures for repeatable runs.
+See [test shortcuts](docs/pc-port-status.md#test-shortcuts).
 
 ## Vita target
 

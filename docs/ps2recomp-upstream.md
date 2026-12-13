@@ -221,10 +221,21 @@ sorted blocks, which is the core of audit F1. The local version adds
    link because of the known MinGW `CloseWindow`/`ShowCursor` collision
    (audit F10). The root project is not affected.
 2. Regenerate the game sources with `scripts\recompile.ps1`. The recompiler
-   changed: delay-slot decode, #456, and VU0 `VCALLMSR`.
+   changed: delay-slot decode, #456, and VU0 `VCALLMSR`. Done 2026-12-12:
+   9,899 function declarations (previously 9,849) and 180 library stubs
+   (previously 135). The new stubs are SDK entry points (`sceDma*`, `sceMc*`,
+   `scePad*`, `sceSif*` and others) that previously had no table entry at
+   all. 116 old function starts are now mid-function entries of their
+   containing functions and stay reachable through the table. The Release
+   runner builds.
 3. Retail validation: cold boot, movies, menus, new game, the first room, and
    the first doorway. Check audio specifically, because the SPU2 output path
-   changed.
+   changed. Partly done 2026-12-12: cold boot, logo movie, menus, a warped
+   New Game into Belle Chapter 1, a save loaded into the first room, the
+   first doorway, the tutorial skip, and an autosave/reload all work. A
+   capture shows the SPU2 mix keeps real time without dropouts. Still
+   needed: a listening check for host hitches, and one normal cold New Game
+   through the intro movie and creator.
 4. Update `scripts\bootstrap-framework.ps1`, which still replays the old
    pinned stack (audit F8).
 

@@ -81,6 +81,11 @@ try {
         --generated-dir ".work\generated\game" `
         --workers $Jobs
 
+    # Start from an empty output directory so files from an earlier
+    # framework revision cannot linger in the build.
+    Get-ChildItem -LiteralPath $GeneratedRoot -Force |
+        Remove-Item -Recurse -Force
+
     & $Recompiler $RecompilerConfig *> (Join-Path $LogRoot "recompiler.log")
     if ($LASTEXITCODE -ne 0) {
         throw "PS2 static recompiler failed with exit code $LASTEXITCODE"
