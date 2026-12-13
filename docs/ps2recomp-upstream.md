@@ -146,7 +146,8 @@ The recompiler fixes require regenerating the game sources.
 The first-gameplay fixes were recorded in framework commit `278d058`; audio,
 input, progressive presentation, VU1 and dispatcher follow-ups in `0794e9b`.
 Both are squashed into `a179ad3` on `game/dpej-rebase`. Since 2026-12-13 the
-root repository pins `b365677`, the head of that branch;
+root repository pins the head of that branch: `b365677`, then `538e5d3`, which
+adds VU1 capture and replay (`PS2X_VU1_CAPTURE`, `ps2x_vu1_replay`);
 `scripts\bootstrap-framework.ps1` checks it out and verifies it. The
 `SQRT.S`, MIN/MAX and COP2 fixes also require regenerating the game sources.
 

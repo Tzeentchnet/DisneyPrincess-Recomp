@@ -26,6 +26,66 @@
 "Complete" means the stated artifact was produced and structurally validated.
 It does not mean that the game is fully playable.
 
+## Checkpoint: 2026-12-13, VU1 capture for ahead-of-time translation
+
+The framework can now record the VU1 microprograms the game runs, and replay
+them through the interpreter. This is the input and the oracle for
+translating them ahead of time.
+
+- **Capture.** `PS2X_VU1_CAPTURE=<file>` records, for a sample of the runs of
+  each program, the micro memory and every input of the run, then what the
+  run produced in the game. `<file>.tsv` lists every program with its run
+  counts. Captures hold disc code and stay local (`.work\vu1-capture`).
+- **Replay.** `ps2x_vu1_replay` (framework test build) replays a capture,
+  checks every run against its in-game result, and with `--save` / `--check`
+  compares digests (registers, cycles, data memory and XGKICK output)
+  between builds. `--bench N` times it and `--list` lists the programs.
+
+A four-minute Cinderella Chapter 1 capture (cutscenes and the street) holds
+11,213 sampled runs. **All 11,213 replay exactly as they ran in the game:**
+registers, PC, D/T stop, cycles taken and data memory. On this host the
+interpreter takes 18.4 us per run, 14.0 ns per VU cycle.
+
+What the capture shows about the game's microcode:
+
+- **Programs are overlays.** The game swaps microprograms of 10-500 pairs into
+  micro memory many times a frame, so the same program sits in thousands of
+  different 16 KiB images. A first capture keyed by whole images reached
+  74,704 keys and 5 GB in five minutes. A program is therefore identified by
+  its entry and the code reachable from it (fallthrough, branch targets and
+  delay slots, up to an E bit).
+- **Programs are relocated.** The 1,641 programs collapse to **35** once made
+  relative to their entry: the same code loaded at up to 313 addresses. VU
+  branches are PC-relative, so each can be translated once and run at any
+  base. The top 3 cover 68% of runs, the top 10 94%, all 35 100% of this
+  route.
+- **The code is on the disc.** All 35 are in the executable's data (file
+  offsets 0x284000-0x29D000), so the set can be built from the disc, as
+  SDF_Macross does, with play captures as a cross-check.
+- **Most runs are MSCNT.** The game chains programs by ending one with the E
+  bit and continuing with MSCNT. After such an end nothing is in flight
+  (`VU1Interpreter::canRestartAtPc`), so the run is the same as an MSCAL at
+  that PC. Only 4 of about 10.6 million runs resumed a program stopped by its
+  cycle budget.
+
+Plan for the translator:
+
+1. Extract the microprograms from the executable, cross-checked against the
+   captures.
+2. Generate C++ per program, with the base address as a parameter. Each pair
+   does exactly what the interpreter does, with its decode, hazard masks and
+   latencies folded to constants. This is exact by construction, and shows
+   how much of the 1.6x the per-pair bookkeeping costs.
+3. At MSCAL/MSCNT, use a translated program only where micro memory holds its
+   code pair for pair at that base, checked once per code generation.
+   Anything else, a JR to an unknown target, or a budget stop falls back to
+   the interpreter.
+4. Then remove bookkeeping that static analysis proves dead: stalls that
+   cannot happen inside straight-line code, and flags no later instruction
+   reads.
+
+Every step must reproduce the saved replay digests exactly.
+
 ## Checkpoint: 2026-12-13, ten-minute soaks in four chapters
 
 Each chapter was started with `DPRE_START_WORLD` and `PS2X_PERF_LOG=1`. Then

@@ -22,10 +22,12 @@ interpreter thread (77% of its samples in `VU1Interpreter::run`), not the GS
 or audio. Audio underruns occur only while the guest is slow. See
 [the soak checkpoint](docs/pc-port-status.md#checkpoint-2026-12-13-ten-minute-soaks-in-four-chapters).
 Next:
-1. Choose how to make VU1 fast enough for the heavy scenes. Trimming the
-   interpreter further is unlikely to deliver the 1.6x needed. The options
-   are ahead-of-time translation of the game's VU1 microprograms (they are
-   fixed data on the disc) or a JIT.
+1. Translate the VU1 microprograms ahead of time. Capture and replay tooling
+   is in place, and the work is small: Cinderella's 1,641 programs are 35
+   microprograms loaded at different addresses, and all 35 are in the
+   executable. See
+   [the VU1 capture checkpoint](docs/pc-port-status.md#checkpoint-2026-12-13-vu1-capture-for-ahead-of-time-translation)
+   for the plan.
 2. Run the 60 fps (`DPRE_60_FPS=1`) gameplay check once VU1 has headroom.
 
 The reported empty-card save-prompt loop was a misread menu cursor, not a
