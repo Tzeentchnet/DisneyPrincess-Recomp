@@ -1016,6 +1016,9 @@ namespace
 
     void disneySifSendCmd(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
+        // A replacement runs in place of the generated wrapper, which sets
+        // the return PC; do the same before any early return.
+        ctx->pc = GPR_U32(ctx, 31);
         const uint32_t commandId = GPR_U32(ctx, 4);
         const uint32_t packetAddress = GPR_U32(ctx, 5);
         const uint32_t packetSize = GPR_U32(ctx, 6);
@@ -1104,7 +1107,8 @@ namespace
             rdram, ctx, commandId, packet.data(), packet.size());
         if (!delivered && rpcTraceEnabled())
         {
-            std::cerr << "[DisneyPrincess:RPC] SIF command had no registered IOP handler"
+            std::cerr << "[DisneyPrincess:RPC] SIF command not delivered to the IOP"
+                      << " (reason in the preceding [IOP SIF] warning)"
                       << " cid=0x" << std::hex << commandId
                       << " packetSize=0x" << packetSize
                       << " extraDestination=0x" << destination
@@ -1240,6 +1244,9 @@ namespace
 
     void disneySceCdRead(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
+        // A replacement runs in place of the generated wrapper, which sets
+        // the return PC; do the same before any early return.
+        ctx->pc = GPR_U32(ctx, 31);
         const uint32_t traceIndex =
             g_cdReadTraceCount.fetch_add(1u, std::memory_order_relaxed);
         if (g_cdReadPending.load(std::memory_order_relaxed))
@@ -1276,6 +1283,9 @@ namespace
 
     void disneySceCdSync(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
+        // A replacement runs in place of the generated wrapper, which sets
+        // the return PC; do the same before any early return.
+        ctx->pc = GPR_U32(ctx, 31);
         const uint32_t traceIndex =
             g_cdSyncTraceCount.fetch_add(1u, std::memory_order_relaxed);
         ps2_stubs::sceCdSync(rdram, ctx, runtime);
@@ -1295,6 +1305,9 @@ namespace
 
     void disneySceCdDiskReady(uint8_t *, R5900Context *ctx, PS2Runtime *)
     {
+        // A replacement runs in place of the generated wrapper, which sets
+        // the return PC; do the same before any early return.
+        ctx->pc = GPR_U32(ctx, 31);
         const int32_t status = g_cdReadPending.load(std::memory_order_relaxed)
                                    ? kSceCdNotReady
                                    : kSceCdComplete;
