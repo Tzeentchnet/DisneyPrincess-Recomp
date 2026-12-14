@@ -6,10 +6,10 @@ Reach the first playable level from a cold launch of the validated retail
 image, at 30 rendered frames per second or better. The immediate objective is
 not another isolated trace or one more partially modeled API.
 
-**Resume here (2026-12-13):** the root pins framework `d4cd022`
+**Resume here (2026-12-13):** the root pins framework `8637efc`
 (`game/dpej-rebase`, rebased on upstream `a25c97a`). Retail validation of the
-rebase was done on `b365677`; the two VU1 commits after it are covered only
-by the replay digests below. A normal cold New Game on an empty memory
+rebase was done on `b365677`; the VU1 translation commits after it are
+covered by the replay digests and unit tests below, not yet by a retail run. A normal cold New Game on an empty memory
 card ran from boot through the intro movie, name entry, character creator,
 first room and first doorway to free roam in the great hall at 30 fps, and
 the menu's "create a new save?" prompt created the save. The doorway blocker was IOP heap exhaustion
@@ -31,12 +31,17 @@ Next:
    first cut of step 4 (`d4cd022`) drops the operand interlock and the VI
    branch backup where the analysis proves them dead. It is validated: all
    11,213 digests match, and it is 1.064x faster than the same code with the
-   cuts off (about 1.37x over the interpreter in total; see
+   cuts off. The flag cut (`8637efc`) drops FMAC MAC/status updates that a
+   later FMAC replaces before anything can look, keeping sticky bits and
+   using budget checks so no stop can expose them: exact on all 11,213
+   digests and 1.148x more, about 1.45x over the interpreter in total (see
    [the checkpoint](docs/pc-port-status.md#checkpoint-2026-12-13-vu1-capture-for-ahead-of-time-translation)).
    Next:
-   - Cut flag updates that no later instruction reads (the rest of step 4),
-     and extract the programs from the executable (step 1).
-   - Re-soak the three slow chapters to see whether they reach 30 fps.
+   - Build the game with the translated programs and re-soak the three
+     slow chapters to see whether they reach 30 fps; this is also the first
+     retail run of the translation.
+   - Extract the programs from the executable (step 1), so chapters other
+     than the captured Cinderella route are translated too.
 2. Run the 60 fps (`DPRE_60_FPS=1`) gameplay check once VU1 has headroom.
 
 The reported empty-card save-prompt loop was a misread menu cursor, not a
@@ -91,13 +96,14 @@ delay the first controllable-gameplay milestone.
   48 kHz host streaming are implemented. Scripted retail runs produced
   non-silent movie/menu/gameplay output and silence while paused. Ten-minute
   soaks show host underruns only while the guest runs below full speed.
-- All suites passed on `b365677`: `ps2x_tests` 573/573 and all five IOP
-  suites. The full suite has not been rerun since the VU1 translation commits. The standalone `ps2EntryRunner` still fails to link on
-  MinGW (audit F10); the root project is not affected.
-- The root pins framework `d4cd022` (`game/dpej-rebase`), the local stack
+- `ps2x_tests` passes 576/576 on `8637efc`. The five IOP suites last
+  passed on `b365677` and have not been rerun since. The standalone
+  `ps2EntryRunner` still fails to link on MinGW (audit F10); the root
+  project is not affected.
+- The root pins framework `8637efc` (`game/dpej-rebase`), the local stack
   rebased onto upstream `a25c97a` plus VU1 capture/replay (`538e5d3`),
-  ahead-of-time translation (`acdec60`) and the step-4 analysis
-  (`d4cd022`, replay-validated). The earlier first-gameplay, audio, input,
+  ahead-of-time translation (`acdec60`) and the step-4 analyses
+  (`d4cd022` interlock and VI backup, `8637efc` flags; replay-validated). The earlier first-gameplay, audio, input,
   rendering and dispatcher fixes (`278d058`, `0794e9b`) are squashed into
   `a179ad3` on that branch.
 
@@ -185,7 +191,7 @@ development machine.
   is 80-97% busy in the first room on a 9800X3D, and saturated in parts of
   Cinderella, Little Mermaid and Snow White Chapter 1 (17-26 fps on this
   host; 77% of samples in `VU1Interpreter::run`). Ahead-of-time translation
-  of the microprograms is under way (about 1.37x on replay so far; see Next
+  of the microprograms is under way (about 1.45x on replay so far; see Next
   above).
   Profile-guided optimization measured 5-18%.
 

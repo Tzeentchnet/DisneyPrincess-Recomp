@@ -7,7 +7,7 @@
 | Exact ISO validation | Complete | SHA-256 and serial enforced |
 | ISO9660 manifest | Complete | 1,108 files with hashes/LBAs/signatures |
 | Private full extraction | Complete | 926,743,837 payload bytes |
-| Framework patch selection | Complete | Root pins `d4cd022` (`game/dpej-rebase`) on upstream `a25c97a`; retail-validated at `b365677`, VU1 translation since then validated by replay |
+| Framework patch selection | Complete | Root pins `8637efc` (`game/dpej-rebase`) on upstream `a25c97a`; retail-validated at `b365677`, VU1 translation since then validated by replay |
 | Host analyzer/recompiler build | Complete | MinGW/Ninja Release build |
 | ELF analysis | Complete, heuristic | 9,819 discovered functions |
 | C++ generation | Complete | Regenerated on the pinned framework: 9,899 declarations, 180 library stubs |
@@ -113,8 +113,33 @@ translated. Against a build of the same generated code with both cuts
 forced off (step 2's code), 11 alternating runs per binary, pinned to one
 core: **10.84 against 11.53 ns per VU cycle, 1.064x**; the two ranges do not
 overlap. In that session the interpreter (`PS2X_VU1_AOT=0`) took 14.83 ns,
-so translation now runs at about 1.37x. The rest of step 4, cutting flag
-updates no later instruction reads, is open.
+so translation now runs at about 1.37x.
+
+**Step 4, flags** (framework `8637efc`). Flag work was the largest cost
+left: a throwaway build without any FMAC flag update (wrong, 2,702 runs
+differ) was 1.22x faster. Flags cannot simply be dropped when no
+instruction reads them: sticky status bits accumulate, flags are state at
+the end of a run (the next program can read them), and a budget stop can
+come before any pair. So the cut is narrower. An FMAC's MAC and status
+update is left out when on every path another FMAC queues them again, and
+from it until that update has landed (three pairs later) nothing can look:
+no flag instruction (FCEQ..FCGET, FSSET and FCSET included), no exit from
+the program. Its sticky bits go to an accumulator the next update takes,
+so status comes out the same. Budget stops are kept out of these stretches
+by a check at the program entry and at every backward-branch target: if
+the budget may not cover the cycles to the next check (counting the
+longest waits: interlock 3, FDIV 13, EFU 54, XGKICK about 8.4k), the
+program exits to the interpreter there, where the flags are exact. A
+malformed XGKICK packet, which raises a fatal error mid-transfer, is the
+one stop that can still show elided flags.
+
+On the Cinderella capture 1,212 of the 2,292 FMAC pairs drop their update,
+with 36 budget checks. **All 11,213 digests match** and no run exits to
+the interpreter. Against the previous build, 11 alternating pinned runs:
+**9.62 against 11.04 ns per VU cycle, 1.148x**; the interpreter in the
+same binary took 13.96 ns, so translation runs at about **1.45x**. The
+interpreter itself is unchanged within noise (13.96 against 13.83 ns).
+`ps2x_tests` passes 576/576.
 
 Generated programs compile as very large functions. One `cc1plus` can take
 several GB, so the generator splits each program's pairs 48 to a file, and
