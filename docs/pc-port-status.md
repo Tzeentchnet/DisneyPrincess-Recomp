@@ -7,7 +7,7 @@
 | Exact ISO validation | Complete | SHA-256 and serial enforced |
 | ISO9660 manifest | Complete | 1,108 files with hashes/LBAs/signatures |
 | Private full extraction | Complete | 926,743,837 payload bytes |
-| Framework patch selection | Complete | Root pins `b365677` (`game/dpej-rebase`) on upstream `a25c97a` |
+| Framework patch selection | Complete | Root pins `d4cd022` (`game/dpej-rebase`) on upstream `a25c97a`; retail-validated at `b365677`, VU1 translation since then validated by replay |
 | Host analyzer/recompiler build | Complete | MinGW/Ninja Release build |
 | ELF analysis | Complete, heuristic | 9,819 discovered functions |
 | C++ generation | Complete | Regenerated on the pinned framework: 9,899 declarations, 180 library stubs |
@@ -100,6 +100,21 @@ programs, none leaves it for the interpreter, and **all 11,213 digests
 match**. Replay takes 11.30 ns per VU cycle, against 13.34 ns with
 `PS2X_VU1_AOT=0` (5 repeats each): **1.18x**. Folding the decode is therefore
 worth about a fifth; the rest of the 1.6x has to come from step 4.
+
+**Step 4, first cut** (framework `d4cd022`). The generator follows each
+program's reachable paths, including branch delay slots and the slot after
+an E bit, and leaves out, per pair, the interpreter's wait for operands
+(when nothing within the last three issues writes what the pair reads and
+it waits on no pipeline) and the old VI value kept for a branch in the next
+pair (when no next pair is such a branch). It cuts the wait in 3,026 of the
+5,796 pairs and the VI backup in 5,528; all 35 programs are analyzed.
+Validated 2026-12-13: **all 11,213 digests still match**, with every run
+translated. Against a build of the same generated code with both cuts
+forced off (step 2's code), 11 alternating runs per binary, pinned to one
+core: **10.84 against 11.53 ns per VU cycle, 1.064x**; the two ranges do not
+overlap. In that session the interpreter (`PS2X_VU1_AOT=0`) took 14.83 ns,
+so translation now runs at about 1.37x. The rest of step 4, cutting flag
+updates no later instruction reads, is open.
 
 Generated programs compile as very large functions. One `cc1plus` can take
 several GB, so the generator splits each program's pairs 48 to a file, and

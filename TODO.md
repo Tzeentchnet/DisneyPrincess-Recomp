@@ -27,16 +27,15 @@ Next:
 1. Translate the VU1 microprograms ahead of time. Steps 2 and 3 of
    [the plan](docs/pc-port-status.md#checkpoint-2026-12-13-vu1-capture-for-ahead-of-time-translation)
    are done (`acdec60`): all 35 of Cinderella's microprograms run
-   translated, every replay digest matches, and the gain is 1.18x. A first
-   cut of step 4 is committed but **unvalidated** (`d4cd022`): the generator
-   proves per pair where the operand interlock and the VI backup for a
-   following branch are dead, and leaves them out. Next:
-   - Rebuild with the translated programs (`scripts\watched-build.ps1`,
-     `-j 4` at most), check every replay digest on the Cinderella capture,
-     and time it against `PS2X_VU1_AOT=0` (median of 9+ runs). If any
-     digest differs, fix the analysis before going on.
-   - Then cut flag updates that no later instruction reads (the rest of
-     step 4), and extract the programs from the executable (step 1).
+   translated, every replay digest matches, and the gain is 1.18x. The
+   first cut of step 4 (`d4cd022`) drops the operand interlock and the VI
+   branch backup where the analysis proves them dead. It is validated: all
+   11,213 digests match, and it is 1.064x faster than the same code with the
+   cuts off (about 1.37x over the interpreter in total; see
+   [the checkpoint](docs/pc-port-status.md#checkpoint-2026-12-13-vu1-capture-for-ahead-of-time-translation)).
+   Next:
+   - Cut flag updates that no later instruction reads (the rest of step 4),
+     and extract the programs from the executable (step 1).
    - Re-soak the three slow chapters to see whether they reach 30 fps.
 2. Run the 60 fps (`DPRE_60_FPS=1`) gameplay check once VU1 has headroom.
 
@@ -97,8 +96,8 @@ delay the first controllable-gameplay milestone.
   MinGW (audit F10); the root project is not affected.
 - The root pins framework `d4cd022` (`game/dpej-rebase`), the local stack
   rebased onto upstream `a25c97a` plus VU1 capture/replay (`538e5d3`),
-  ahead-of-time translation (`acdec60`) and the unvalidated step-4 analysis
-  (`d4cd022`). The earlier first-gameplay, audio, input,
+  ahead-of-time translation (`acdec60`) and the step-4 analysis
+  (`d4cd022`, replay-validated). The earlier first-gameplay, audio, input,
   rendering and dispatcher fixes (`278d058`, `0794e9b`) are squashed into
   `a179ad3` on that branch.
 
@@ -186,7 +185,8 @@ development machine.
   is 80-97% busy in the first room on a 9800X3D, and saturated in parts of
   Cinderella, Little Mermaid and Snow White Chapter 1 (17-26 fps on this
   host; 77% of samples in `VU1Interpreter::run`). Ahead-of-time translation
-  of the microprograms is under way (1.18x so far; see Next above).
+  of the microprograms is under way (about 1.37x on replay so far; see Next
+  above).
   Profile-guided optimization measured 5-18%.
 
 - [ ] **Validate and optimize the experimental 60 fps path.**
