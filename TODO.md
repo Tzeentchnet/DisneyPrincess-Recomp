@@ -6,8 +6,10 @@ Reach the first playable level from a cold launch of the validated retail
 image, at 30 rendered frames per second or better. The immediate objective is
 not another isolated trace or one more partially modeled API.
 
-**Resume here (2026-12-13):** the root now pins the rebased framework
-(`b365677`, upstream `a25c97a`). A normal cold New Game on an empty memory
+**Resume here (2026-12-13):** the root pins framework `d4cd022`
+(`game/dpej-rebase`, rebased on upstream `a25c97a`). Retail validation of the
+rebase was done on `b365677`; the two VU1 commits after it are covered only
+by the replay digests below. A normal cold New Game on an empty memory
 card ran from boot through the intro movie, name entry, character creator,
 first room and first doorway to free roam in the great hall at 30 fps, and
 the menu's "create a new save?" prompt created the save. The doorway blocker was IOP heap exhaustion
@@ -24,10 +26,18 @@ or audio. Audio underruns occur only while the guest is slow. See
 Next:
 1. Translate the VU1 microprograms ahead of time. Steps 2 and 3 of
    [the plan](docs/pc-port-status.md#checkpoint-2026-12-13-vu1-capture-for-ahead-of-time-translation)
-   are done: all 35 of Cinderella's microprograms run translated, every
-   replay digest matches, and the gain is 1.18x. Next, cut the per-pair
-   bookkeeping that static analysis proves dead (step 4), then extract the
-   programs from the executable (step 1).
+   are done (`acdec60`): all 35 of Cinderella's microprograms run
+   translated, every replay digest matches, and the gain is 1.18x. A first
+   cut of step 4 is committed but **unvalidated** (`d4cd022`): the generator
+   proves per pair where the operand interlock and the VI backup for a
+   following branch are dead, and leaves them out. Next:
+   - Rebuild with the translated programs (`scripts\watched-build.ps1`,
+     `-j 4` at most), check every replay digest on the Cinderella capture,
+     and time it against `PS2X_VU1_AOT=0` (median of 9+ runs). If any
+     digest differs, fix the analysis before going on.
+   - Then cut flag updates that no later instruction reads (the rest of
+     step 4), and extract the programs from the executable (step 1).
+   - Re-soak the three slow chapters to see whether they reach 30 fps.
 2. Run the 60 fps (`DPRE_60_FPS=1`) gameplay check once VU1 has headroom.
 
 The reported empty-card save-prompt loop was a misread menu cursor, not a
@@ -82,11 +92,13 @@ delay the first controllable-gameplay milestone.
   48 kHz host streaming are implemented. Scripted retail runs produced
   non-silent movie/menu/gameplay output and silence while paused. Ten-minute
   soaks show host underruns only while the guest runs below full speed.
-- All suites pass on the pinned framework: `ps2x_tests` 573/573 and all
-  five IOP suites. The standalone `ps2EntryRunner` still fails to link on
+- All suites passed on `b365677`: `ps2x_tests` 573/573 and all five IOP
+  suites. The full suite has not been rerun since the VU1 translation commits. The standalone `ps2EntryRunner` still fails to link on
   MinGW (audit F10); the root project is not affected.
-- The root pins framework `b365677` (`game/dpej-rebase`), the local stack
-  rebased onto upstream `a25c97a`. The earlier first-gameplay, audio, input,
+- The root pins framework `d4cd022` (`game/dpej-rebase`), the local stack
+  rebased onto upstream `a25c97a` plus VU1 capture/replay (`538e5d3`),
+  ahead-of-time translation (`acdec60`) and the unvalidated step-4 analysis
+  (`d4cd022`). The earlier first-gameplay, audio, input,
   rendering and dispatcher fixes (`278d058`, `0794e9b`) are squashed into
   `a179ad3` on that branch.
 
@@ -173,8 +185,9 @@ development machine.
 - [ ] **Keep 30 fps on slower hosts and in heavier levels.** The VU1 thread
   is 80-97% busy in the first room on a 9800X3D, and saturated in parts of
   Cinderella, Little Mermaid and Snow White Chapter 1 (17-26 fps on this
-  host; 77% of samples in `VU1Interpreter::run`). The next large step is a
-  VU1 recompiler; profile-guided optimization measured 5-18%.
+  host; 77% of samples in `VU1Interpreter::run`). Ahead-of-time translation
+  of the microprograms is under way (1.18x so far; see Next above).
+  Profile-guided optimization measured 5-18%.
 
 - [ ] **Validate and optimize the experimental 60 fps path.**
   `DPRE_60_FPS=1` bypasses only the executable's extra 25 ms limiter. Use
@@ -232,12 +245,10 @@ reproduced.
 
 ## P0 — title screen to first controllable gameplay
 
-- [x] **Drive the normal new-game flow into the first level.** Reached so
-  far: save-slot selection. Nothing after it has been exercised. Exercise the
-  actual profile/name, language, difficulty, princess/world selection, and
-  loading screens that appear on this retail build. Fix all path-critical
-  resource, RPC, movie, input, and render failures encountered before the
-  first controllable scene.
+- [x] **Drive the normal new-game flow into the first level.** A cold New
+  Game on an empty card ran through the intro movie, name entry, character
+  creator, cutscenes and first room to free roam in the great hall
+  (2026-12-13).
 
 - [x] **Complete on-demand game-data loading used by that flow.** Verify
   ISO9660 lookup, raw-LBN reads, VAPS containers, Papaya serialization, DDF
@@ -246,12 +257,13 @@ reproduced.
   when a newly observed structure must be understood; do not reverse engineer
   unrelated archives merely for completeness.
 
-- [ ] **Make the first scene controllable and stable.** Validate movement,
+- [x] **Make the first scene controllable and stable.** Validate movement,
   camera, interaction, pause/resume, scene rendering, loading transitions,
-  and IOP progress for at least ten minutes. Movement, pause/resume and the
-  first doorway transition work, and the opening room stayed live for more
-  than ten minutes. The ten-minute check has not yet been repeated beyond
-  the doorway.
+  and IOP progress for at least ten minutes. The opening room stayed live
+  for more than ten minutes, and ten-minute scripted soaks (movement in six
+  directions, camera, Cross and Square, a pause every two minutes) in four
+  chapters ran without a crash, deadlock or black frame. Physical input is
+  tracked under the title/menu input item; speed under the 30 fps section.
 
 - [x] **Fix the first doorway.** Command ID 0 was never removed. The IOP heap
   was a bump allocator that never reused freed blocks, so SIF packet
@@ -300,7 +312,7 @@ reproduced.
 - [ ] **Finish audio.** The IOP now runs the real LIBSD, SCREAM and VAGSTRM
   modules against cycle-driven ADPCM decoding, ADSR, stereo voice mixing,
   AutoDMA PCM and a bounded 48 kHz host stream. Focused ADPCM/AutoDMA tests,
-  all IOP suites and the 478-test framework suite pass. Scripted retail runs
+  all IOP suites and the full framework suite pass. Scripted retail runs
   reached first gameplay with non-silent output and zero output while paused,
   but audio and gameplay still hitch every one or two seconds and one
   trace-light unlocked run dropped queued output. The 2026-12-13 soaks
@@ -344,7 +356,9 @@ reproduced.
 - [ ] **Update the bootstrap and build pipeline.** Make
   `scripts\bootstrap-framework.ps1`, `scripts\recompile.ps1`, and
   `scripts\build-pc.ps1` reproduce the known-good tree without relying on
-  unrecorded local edits.
+  unrecorded local edits. The bootstrap now checks out and verifies the
+  pinned framework (audit F8); the recompile and build scripts still need
+  the same check from a clean checkout.
 
 - [ ] **Rebuild from a clean framework checkout and private extraction.**
   Validate ISO identity, generation counts, build output, cold boot, title
